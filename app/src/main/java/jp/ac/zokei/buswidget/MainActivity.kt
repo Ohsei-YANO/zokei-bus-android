@@ -22,10 +22,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
+import jp.ac.zokei.buswidget.data.AppUpdater
 import jp.ac.zokei.buswidget.data.BusDirection
 import jp.ac.zokei.buswidget.data.LocationDirectionResolver
 import jp.ac.zokei.buswidget.data.RailwayCatalog
 import jp.ac.zokei.buswidget.data.RailwayStatus
+import jp.ac.zokei.buswidget.data.ReleaseInfo
 import jp.ac.zokei.buswidget.data.WidgetDisplayMode
 import jp.ac.zokei.buswidget.data.WidgetRepository
 import jp.ac.zokei.buswidget.data.WidgetSummary
@@ -37,6 +39,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -45,6 +49,9 @@ class MainActivity : AppCompatActivity() {
     private val lineCheckBoxes = linkedMapOf<String, CheckBox>()
     private var suppressCheckboxListener = false
     private var suppressModeListener = false
+    private var latestAvailableRelease: ReleaseInfo? = null
+    private var pendingInstallApk: File? = null
+    private var isDownloadingUpdate = false
 
     private val requestLocationLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -80,9 +87,11 @@ class MainActivity : AppCompatActivity() {
         setupButtons()
         setupDisplayModeControls()
         setupRailwayCheckboxes()
+        setupUpdateSection()
         renderPreview(WidgetRepository.getCachedSummary(this))
         updateLocationStatusUi()
         refreshDataAndWidgets()
+        checkForAppUpdates(userInitiated = false)
 
         if (intent?.getBooleanExtra(EXTRA_OPEN_WEB, false) == true) {
             intent.removeExtra(EXTRA_OPEN_WEB)
@@ -93,6 +102,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateLocationStatusUi()
+
+        val apkToInstall = pendingInstallApk
+        if (apkToInstall != null && apkToInstall.exists() && packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk = null
+            launchApkInstaller(apkToInstall)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -442,8 +457,148 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupUpdateSection() {
+        binding.tvAppVersion.text = "v${BuildConfig.VERSION_NAME}"
+
+        binding.btnCheckUpdate.setOnClickListener {
+            checkForAppUpdates(userInitiated = true)
+        }
+
+        binding.btnOpenReleases.setOnClickListener {
+            openUrlInCustomTab(AppUpdater.GITHUB_RELEASES_URL)
+        }
+
+        binding.btnDownloadAndInstall.setOnClickListener {
+            val release = latestAvailableRelease ?: return@setOnClickListener
+            if (!isDownloadingUpdate) {
+                downloadAndInstallUpdate(release)
+            }
+        }
+    }
+
+    private fun checkForAppUpdates(userInitiated: Boolean) {
+        binding.btnCheckUpdate.isEnabled = false
+        if (userInitiated) {
+            binding.tvUpdateCheckStatus.text = "最新バージョンを確認中..."
+        }
+
+        uiScope.launch {
+            val result = AppUpdater.checkLatestRelease()
+            binding.btnCheckUpdate.isEnabled = true
+
+            result.onSuccess { release ->
+                if (release.hasUpdate) {
+                    latestAvailableRelease = release
+                    binding.cardUpdateBanner.visibility = View.VISIBLE
+                    binding.tvUpdateBannerTitle.text =
+                        "新しいバージョン ${release.tagName} が利用可能です"
+                    binding.tvUpdateBannerNotes.text = release.releaseNotes.ifBlank {
+                        "最新の APK をダウンロードしてそのまま上書き更新できます。"
+                    }
+                    binding.tvUpdateCheckStatus.text =
+                        "最新版 ${release.tagName} が公開されています（上部のボタンから更新可能）"
+                } else {
+                    latestAvailableRelease = null
+                    binding.cardUpdateBanner.visibility = View.GONE
+                    binding.tvUpdateCheckStatus.text =
+                        "最新バージョン（v${BuildConfig.VERSION_NAME}）を利用中です"
+                    if (userInitiated) {
+                        Toast.makeText(this@MainActivity, "すでに最新バージョンです", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.onFailure { err ->
+                if (userInitiated) {
+                    binding.tvUpdateCheckStatus.text =
+                        "確認に失敗しました: ${err.localizedMessage ?: "通信エラー"}"
+                    Toast.makeText(this@MainActivity, "アップデート確認に失敗しました", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun downloadAndInstallUpdate(release: ReleaseInfo) {
+        isDownloadingUpdate = true
+        binding.btnDownloadAndInstall.isEnabled = false
+        binding.btnDownloadAndInstall.text = "ダウンロード中..."
+        binding.progressUpdateDownload.visibility = View.VISIBLE
+        binding.progressUpdateDownload.isIndeterminate = release.apkSizeBytes <= 0L
+        binding.progressUpdateDownload.progress = 0
+        binding.tvUpdateDownloadStatus.visibility = View.VISIBLE
+        binding.tvUpdateDownloadStatus.text = "APK をダウンロードしています..."
+
+        uiScope.launch {
+            val result = AppUpdater.downloadApk(this@MainActivity, release) { downloaded, total ->
+                withContext(Dispatchers.Main) {
+                    if (total > 0L) {
+                        val percent = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                        binding.progressUpdateDownload.isIndeterminate = false
+                        binding.progressUpdateDownload.progress = percent
+                        val dlMb = downloaded / (1024.0 * 1024.0)
+                        val totalMb = total / (1024.0 * 1024.0)
+                        binding.tvUpdateDownloadStatus.text =
+                            String.format("ダウンロード中... %d%% (%.1f / %.1f MB)", percent, dlMb, totalMb)
+                    } else {
+                        val dlMb = downloaded / (1024.0 * 1024.0)
+                        binding.tvUpdateDownloadStatus.text =
+                            String.format("ダウンロード中... %.1f MB", dlMb)
+                    }
+                }
+            }
+
+            isDownloadingUpdate = false
+            binding.btnDownloadAndInstall.isEnabled = true
+
+            result.onSuccess { apkFile ->
+                binding.progressUpdateDownload.visibility = View.GONE
+                binding.btnDownloadAndInstall.text = "インストール画面を開く"
+                binding.tvUpdateDownloadStatus.text = "ダウンロード完了！インストールを開始します..."
+                startInstallWithPermissionCheck(apkFile)
+            }.onFailure { err ->
+                binding.progressUpdateDownload.visibility = View.GONE
+                binding.btnDownloadAndInstall.text = "もう一度ダウンロードする"
+                binding.tvUpdateDownloadStatus.text =
+                    "ダウンロードに失敗しました: ${err.localizedMessage ?: "通信エラー"}"
+                Toast.makeText(this@MainActivity, "APKのダウンロードに失敗しました", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun startInstallWithPermissionCheck(apkFile: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk = apkFile
+            Toast.makeText(
+                this,
+                "「この提供元のアプリを許可」をONにして戻ると自動で更新画面が開きます",
+                Toast.LENGTH_LONG
+            ).show()
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+            return
+        }
+        launchApkInstaller(apkFile)
+    }
+
+    private fun launchApkInstaller(apkFile: File) {
+        try {
+            startActivity(AppUpdater.buildInstallIntent(this, apkFile))
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "インストーラの起動に失敗しました: ${e.localizedMessage}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     private fun openTimetableWebApp() {
-        val uri = Uri.parse(WidgetRepository.WEB_APP_URL)
+        openUrlInCustomTab(WidgetRepository.WEB_APP_URL)
+    }
+
+    private fun openUrlInCustomTab(url: String) {
+        val uri = Uri.parse(url)
         try {
             val toolbarColor = ContextCompat.getColor(this, R.color.teal_primary)
             val colorParams = CustomTabColorSchemeParams.Builder()
@@ -455,7 +610,11 @@ class MainActivity : AppCompatActivity() {
                 .build()
             customTabsIntent.launchUrl(this, uri)
         } catch (_: Exception) {
-            startActivity(Intent(this, WebViewActivity::class.java))
+            if (url == WidgetRepository.WEB_APP_URL) {
+                startActivity(Intent(this, WebViewActivity::class.java))
+            } else {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+            }
         }
     }
 
