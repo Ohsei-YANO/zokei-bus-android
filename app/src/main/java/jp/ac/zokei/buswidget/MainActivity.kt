@@ -34,6 +34,7 @@ import jp.ac.zokei.buswidget.data.AppUpdater
 import jp.ac.zokei.buswidget.data.LocationDirectionResolver
 import jp.ac.zokei.buswidget.data.RailwayCatalog
 import jp.ac.zokei.buswidget.data.ReleaseInfo
+import jp.ac.zokei.buswidget.data.TrainTransferDirection
 import jp.ac.zokei.buswidget.data.WidgetDisplayMode
 import jp.ac.zokei.buswidget.data.WidgetRepository
 import jp.ac.zokei.buswidget.databinding.ActivityMainBinding
@@ -497,6 +498,8 @@ class MainActivity : AppCompatActivity() {
 
         return JSONObject().apply {
             put("displayMode", WidgetRepository.getDisplayMode(this@MainActivity).prefValue)
+            put("trainTransferDirection", WidgetRepository.getTrainTransferDirection(this@MainActivity).prefValue)
+            put("transferMinutes", WidgetRepository.getTransferMinutes(this@MainActivity))
             put("syncLinesWithPwa", syncWithPwa)
             put("effectiveLines", effectiveLinesDetailed)
             put("manualSelectedLines", manualLinesArr)
@@ -546,6 +549,9 @@ class MainActivity : AppCompatActivity() {
                   if (parsed && Array.isArray(parsed.selectedTrainLines) && parsed.selectedTrainLines.length > 0) {
                     window.ZokeiAndroidBridge.syncPwaSelectedLines(JSON.stringify(parsed.selectedTrainLines));
                   }
+                  if (parsed && typeof parsed.transferMinutes === 'number') {
+                    window.ZokeiAndroidBridge.syncPwaTransferMinutes(Math.round(parsed.transferMinutes));
+                  }
                 } catch (e) {}
               }
 
@@ -586,6 +592,8 @@ class MainActivity : AppCompatActivity() {
 
                 var isDark = document.documentElement.classList.contains('dark');
                 var isAuto = state.displayMode === 'auto_location_two_buses';
+                var trainDir = state.trainTransferDirection || 'hachioji';
+                var transferMin = (typeof state.transferMinutes === 'number') ? state.transferMinutes : 3;
                 var syncWithPwa = !!state.syncLinesWithPwa;
                 var manualSet = {};
                 (state.manualSelectedLines || []).forEach(function(id) { manualSet[id] = true; });
@@ -717,6 +725,25 @@ class MainActivity : AppCompatActivity() {
                       '</div>'
                     ) : '') +
 
+                    '<div style="margin-top:14px;">' +
+                      '<div style="font-size:12px;font-weight:700;color:' + textPrimary + ';">乗継電車の表示方面（JR横浜線・相原駅）</div>' +
+                      '<div style="font-size:11px;color:' + textMuted + ';margin-top:2px;">ウィジェットの各バス便に乗り継げる電車時刻を表示します（乗換時間 ' + transferMin + '分・Web設定連動）</div>' +
+                      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px;">' +
+                        '<button type="button" data-train-dir="hachioji" style="' + modeBtnStyle(trainDir === 'hachioji') + ';min-height:46px;padding:8px 10px;">' +
+                          '<div style="font-size:12px;font-weight:700;">八王子方面</div>' +
+                          '<div style="font-size:10px;opacity:0.75;">2番線</div>' +
+                        '</button>' +
+                        '<button type="button" data-train-dir="yokohama" style="' + modeBtnStyle(trainDir === 'yokohama') + ';min-height:46px;padding:8px 10px;">' +
+                          '<div style="font-size:12px;font-weight:700;">横浜方面</div>' +
+                          '<div style="font-size:10px;opacity:0.75;">1番線</div>' +
+                        '</button>' +
+                        '<button type="button" data-train-dir="none" style="' + modeBtnStyle(trainDir === 'none') + ';min-height:46px;padding:8px 10px;">' +
+                          '<div style="font-size:12px;font-weight:700;">表示しない</div>' +
+                          '<div style="font-size:10px;opacity:0.75;">バスのみ</div>' +
+                        '</button>' +
+                      '</div>' +
+                    '</div>' +
+
                     railwaySectionHtml +
 
                     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">' +
@@ -750,6 +777,11 @@ class MainActivity : AppCompatActivity() {
                   var mode = btn.getAttribute('data-mode');
                   if (mode) {
                     window.ZokeiAndroidBridge.setDisplayMode(mode);
+                    return;
+                  }
+                  var trainDirAttr = btn.getAttribute('data-train-dir');
+                  if (trainDirAttr) {
+                    window.ZokeiAndroidBridge.setTrainTransferDirection(trainDirAttr);
                     return;
                   }
                   var lineId = btn.getAttribute('data-line-id');
@@ -888,6 +920,27 @@ class MainActivity : AppCompatActivity() {
                 WidgetRepository.setDisplayMode(this@MainActivity, mode)
                 WidgetRepository.setManualDirectionOverride(this@MainActivity, null)
                 refreshWidgetsAndLocation(showToast = false)
+            }
+        }
+
+        @JavascriptInterface
+        fun setTrainTransferDirection(dirPref: String) {
+            runOnUiThread {
+                val dir = TrainTransferDirection.fromPref(dirPref)
+                WidgetRepository.setTrainTransferDirection(this@MainActivity, dir)
+                ZokeiBusWidgetProvider.updateAllWidgets(this@MainActivity, isRefreshing = false)
+                pushStateToWeb()
+            }
+        }
+
+        @JavascriptInterface
+        fun syncPwaTransferMinutes(minutes: Int) {
+            runOnUiThread {
+                val changed = WidgetRepository.setTransferMinutes(this@MainActivity, minutes)
+                if (changed) {
+                    ZokeiBusWidgetProvider.updateAllWidgets(this@MainActivity, isRefreshing = false)
+                    pushStateToWeb()
+                }
             }
         }
 

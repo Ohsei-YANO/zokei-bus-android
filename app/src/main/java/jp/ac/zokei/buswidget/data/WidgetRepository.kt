@@ -26,6 +26,8 @@ object WidgetRepository {
     private const val KEY_RESOLVED_DIST_UNIV = "resolved_dist_univ"
     private const val KEY_RESOLVED_DIST_STATION = "resolved_dist_station"
     private const val KEY_RESOLVED_USED_LOCATION = "resolved_used_location"
+    private const val KEY_TRAIN_TRANSFER_DIRECTION = "train_transfer_direction"
+    private const val KEY_TRANSFER_MINUTES = "transfer_minutes"
 
     private val VALID_LINE_ID_REGEX = Regex("^[a-z0-9-]+$")
 
@@ -105,6 +107,31 @@ object WidgetRepository {
         prefs(context).edit()
             .putString(KEY_DISPLAY_MODE, mode.prefValue)
             .apply()
+    }
+
+    fun getTrainTransferDirection(context: Context): TrainTransferDirection {
+        return TrainTransferDirection.fromPref(
+            prefs(context).getString(KEY_TRAIN_TRANSFER_DIRECTION, null)
+        )
+    }
+
+    fun setTrainTransferDirection(context: Context, direction: TrainTransferDirection) {
+        prefs(context).edit()
+            .putString(KEY_TRAIN_TRANSFER_DIRECTION, direction.prefValue)
+            .apply()
+    }
+
+    fun getTransferMinutes(context: Context): Int {
+        return prefs(context).getInt(KEY_TRANSFER_MINUTES, 3).coerceIn(0, 15)
+    }
+
+    fun setTransferMinutes(context: Context, minutes: Int): Boolean {
+        val clamped = minutes.coerceIn(0, 15)
+        if (getTransferMinutes(context) == clamped) return false
+        prefs(context).edit()
+            .putInt(KEY_TRANSFER_MINUTES, clamped)
+            .apply()
+        return true
     }
 
     fun getManualDirectionOverride(context: Context): BusRouteDirection? {

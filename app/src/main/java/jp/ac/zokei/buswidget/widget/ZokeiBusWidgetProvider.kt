@@ -11,10 +11,12 @@ import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import jp.ac.zokei.buswidget.MainActivity
 import jp.ac.zokei.buswidget.R
+import jp.ac.zokei.buswidget.data.AiharaTrainTransferCalculator
 import jp.ac.zokei.buswidget.data.BusDirection
 import jp.ac.zokei.buswidget.data.BusRouteDirection
 import jp.ac.zokei.buswidget.data.LocationDirectionResolver
 import jp.ac.zokei.buswidget.data.RailwayStatus
+import jp.ac.zokei.buswidget.data.TrainTransferDirection
 import jp.ac.zokei.buswidget.data.WidgetDisplayMode
 import jp.ac.zokei.buswidget.data.WidgetRepository
 import jp.ac.zokei.buswidget.data.WidgetSummary
@@ -249,7 +251,9 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.tv_left_label, busDirection.label)
                 views.setViewVisibility(R.id.tv_left_time, View.GONE)
                 views.setViewVisibility(R.id.tv_left_countdown, View.GONE)
+                views.setViewVisibility(R.id.tv_left_train, View.GONE)
                 views.setViewVisibility(R.id.tv_left_status, View.VISIBLE)
+                views.setViewVisibility(R.id.tv_left_sub, View.VISIBLE)
                 views.setTextViewText(R.id.tv_left_status, "本日運休")
                 val nextText = busDirection.nextOperatingFirstBus?.let {
                     "次回運行: ${it.date} ${it.time} 始発"
@@ -263,7 +267,9 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.tv_left_label, busDirection.label)
                 views.setViewVisibility(R.id.tv_left_time, View.GONE)
                 views.setViewVisibility(R.id.tv_left_countdown, View.GONE)
+                views.setViewVisibility(R.id.tv_left_train, View.GONE)
                 views.setViewVisibility(R.id.tv_left_status, View.VISIBLE)
+                views.setViewVisibility(R.id.tv_left_sub, View.VISIBLE)
                 views.setTextViewText(R.id.tv_left_status, "本日の運行終了")
                 val nextText = busDirection.nextOperatingFirstBus?.let {
                     "次回運行: ${it.date} ${it.time} 始発"
@@ -279,33 +285,76 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             val second = busDirection.next.getOrNull(1)
             val third = busDirection.next.getOrNull(2)
             val originStop = if (effectiveDir == BusRouteDirection.FROM_UNIV) "大学発" else "相原駅発"
+            val trainDir = WidgetRepository.getTrainTransferDirection(context)
+            val transferMin = WidgetRepository.getTransferMinutes(context)
 
             // Left card: 1st bus
-            views.setTextViewText(R.id.tv_left_label, "1本目（次発）")
+            val firstTrain = if (trainDir != TrainTransferDirection.NONE) {
+                AiharaTrainTransferCalculator.findConnection(
+                    context, summary, effectiveDir, first.time, trainDir, transferMin
+                )
+            } else {
+                null
+            }
+            views.setTextViewText(
+                R.id.tv_left_label,
+                if (second == null) "1本目（最終便）" else "1本目（次発）"
+            )
             views.setViewVisibility(R.id.tv_left_status, View.GONE)
             views.setViewVisibility(R.id.tv_left_time, View.VISIBLE)
             views.setViewVisibility(R.id.tv_left_countdown, View.VISIBLE)
             views.setTextViewText(R.id.tv_left_time, first.time)
             views.setTextViewText(R.id.tv_left_countdown, formatMinutesUntil(first.minutesUntil))
-            views.setTextViewText(
-                R.id.tv_left_sub,
-                if (second == null) "$originStop（最終便）" else originStop
-            )
+            if (firstTrain != null) {
+                views.setViewVisibility(R.id.tv_left_train, View.VISIBLE)
+                views.setTextViewText(R.id.tv_left_train, firstTrain.formatCompactWidgetText())
+                views.setViewVisibility(R.id.tv_left_sub, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.tv_left_train, View.GONE)
+                views.setViewVisibility(R.id.tv_left_sub, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.tv_left_sub,
+                    if (second == null) "$originStop（最終便）" else originStop
+                )
+            }
 
             // Right card: 2nd bus
-            views.setTextViewText(R.id.tv_right_label, "2本目（次々発）")
             if (second != null) {
+                val secondTrain = if (trainDir != TrainTransferDirection.NONE) {
+                    AiharaTrainTransferCalculator.findConnection(
+                        context, summary, effectiveDir, second.time, trainDir, transferMin
+                    )
+                } else {
+                    null
+                }
+                val rightLabel = if (secondTrain != null && third != null) {
+                    "2本目（次 ${third.time}）"
+                } else {
+                    "2本目（次々発）"
+                }
+                views.setTextViewText(R.id.tv_right_label, rightLabel)
                 views.setViewVisibility(R.id.tv_right_status, View.GONE)
                 views.setViewVisibility(R.id.tv_right_time, View.VISIBLE)
                 views.setViewVisibility(R.id.tv_right_countdown, View.VISIBLE)
                 views.setTextViewText(R.id.tv_right_time, second.time)
                 views.setTextViewText(R.id.tv_right_countdown, formatMinutesUntil(second.minutesUntil))
-                val thirdText = if (third != null) "3本目 ${third.time}" else "この便が最終"
-                views.setTextViewText(R.id.tv_right_sub, thirdText)
+                if (secondTrain != null) {
+                    views.setViewVisibility(R.id.tv_right_train, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_right_train, secondTrain.formatCompactWidgetText())
+                    views.setViewVisibility(R.id.tv_right_sub, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.tv_right_train, View.GONE)
+                    views.setViewVisibility(R.id.tv_right_sub, View.VISIBLE)
+                    val thirdText = if (third != null) "3本目 ${third.time}" else "この便が最終"
+                    views.setTextViewText(R.id.tv_right_sub, thirdText)
+                }
             } else {
+                views.setTextViewText(R.id.tv_right_label, "2本目（次々発）")
                 views.setViewVisibility(R.id.tv_right_time, View.GONE)
                 views.setViewVisibility(R.id.tv_right_countdown, View.GONE)
+                views.setViewVisibility(R.id.tv_right_train, View.GONE)
                 views.setViewVisibility(R.id.tv_right_status, View.VISIBLE)
+                views.setViewVisibility(R.id.tv_right_sub, View.VISIBLE)
                 views.setTextViewText(R.id.tv_right_status, "2本目なし")
                 views.setTextViewText(R.id.tv_right_sub, "左の便が最終便です")
             }
@@ -324,14 +373,20 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.tv_right_label, secondaryColor)
 
             bindDirectionCard(
+                context = context,
                 views = views,
+                summary = summary,
                 isLeft = true,
+                routeDirection = BusRouteDirection.FROM_STATION,
                 isSuspended = summary.bus.isSuspended,
                 direction = summary.bus.fromStation
             )
             bindDirectionCard(
+                context = context,
                 views = views,
+                summary = summary,
                 isLeft = false,
+                routeDirection = BusRouteDirection.FROM_UNIV,
                 isSuspended = summary.bus.isSuspended,
                 direction = summary.bus.fromUniv
             )
@@ -346,26 +401,33 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             val labelId = if (isLeft) R.id.tv_left_label else R.id.tv_right_label
             val timeId = if (isLeft) R.id.tv_left_time else R.id.tv_right_time
             val countdownId = if (isLeft) R.id.tv_left_countdown else R.id.tv_right_countdown
+            val trainId = if (isLeft) R.id.tv_left_train else R.id.tv_right_train
             val statusId = if (isLeft) R.id.tv_left_status else R.id.tv_right_status
             val subId = if (isLeft) R.id.tv_left_sub else R.id.tv_right_sub
 
             views.setTextViewText(labelId, label)
             views.setViewVisibility(timeId, View.GONE)
             views.setViewVisibility(countdownId, View.GONE)
+            views.setViewVisibility(trainId, View.GONE)
             views.setViewVisibility(statusId, View.VISIBLE)
+            views.setViewVisibility(subId, View.VISIBLE)
             views.setTextViewText(statusId, if (isRefreshing) "読込中..." else "--:--")
             views.setTextViewText(subId, if (isRefreshing) "APIから取得中" else "更新ボタンを押してください")
         }
 
         private fun bindDirectionCard(
+            context: Context,
             views: RemoteViews,
+            summary: WidgetSummary,
             isLeft: Boolean,
+            routeDirection: BusRouteDirection,
             isSuspended: Boolean,
             direction: BusDirection
         ) {
             val labelId = if (isLeft) R.id.tv_left_label else R.id.tv_right_label
             val timeId = if (isLeft) R.id.tv_left_time else R.id.tv_right_time
             val countdownId = if (isLeft) R.id.tv_left_countdown else R.id.tv_right_countdown
+            val trainId = if (isLeft) R.id.tv_left_train else R.id.tv_right_train
             val statusId = if (isLeft) R.id.tv_left_status else R.id.tv_right_status
             val subId = if (isLeft) R.id.tv_left_sub else R.id.tv_right_sub
 
@@ -374,7 +436,9 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             if (isSuspended) {
                 views.setViewVisibility(timeId, View.GONE)
                 views.setViewVisibility(countdownId, View.GONE)
+                views.setViewVisibility(trainId, View.GONE)
                 views.setViewVisibility(statusId, View.VISIBLE)
+                views.setViewVisibility(subId, View.VISIBLE)
                 views.setTextViewText(statusId, "本日運休")
                 val nextText = direction.nextOperatingFirstBus?.let {
                     "次回: ${it.date} ${it.time}"
@@ -386,7 +450,9 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             if (direction.isAfterLastBus || direction.nextTime.isNullOrBlank()) {
                 views.setViewVisibility(timeId, View.GONE)
                 views.setViewVisibility(countdownId, View.GONE)
+                views.setViewVisibility(trainId, View.GONE)
                 views.setViewVisibility(statusId, View.VISIBLE)
+                views.setViewVisibility(subId, View.VISIBLE)
                 views.setTextViewText(statusId, "本日の運行終了")
                 val nextText = direction.nextOperatingFirstBus?.let {
                     "次回: ${it.date} ${it.time}"
@@ -402,13 +468,31 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(timeId, direction.nextTime)
             views.setTextViewText(countdownId, formatMinutesUntil(direction.minutesUntilNext))
 
-            val following = direction.next.drop(1).take(2).map { it.time }
-            val subText = if (following.isNotEmpty()) {
-                "次 " + following.joinToString(" / ")
+            val trainDir = WidgetRepository.getTrainTransferDirection(context)
+            val transferMin = WidgetRepository.getTransferMinutes(context)
+            val connection = if (trainDir != TrainTransferDirection.NONE) {
+                AiharaTrainTransferCalculator.findConnection(
+                    context, summary, routeDirection, direction.nextTime, trainDir, transferMin
+                )
             } else {
-                "最終便"
+                null
             }
-            views.setTextViewText(subId, subText)
+
+            val following = direction.next.drop(1).take(2).map { it.time }
+            if (connection != null) {
+                views.setViewVisibility(trainId, View.VISIBLE)
+                views.setTextViewText(trainId, connection.formatCompactWidgetText())
+                views.setViewVisibility(subId, View.GONE)
+            } else {
+                views.setViewVisibility(trainId, View.GONE)
+                views.setViewVisibility(subId, View.VISIBLE)
+                val subText = if (following.isNotEmpty()) {
+                    "次 " + following.joinToString(" / ")
+                } else {
+                    "最終便"
+                }
+                views.setTextViewText(subId, subText)
+            }
         }
 
         private fun hideAllRailwayBadges(views: RemoteViews) {

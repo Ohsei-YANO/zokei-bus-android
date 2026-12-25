@@ -179,10 +179,28 @@
                 android:visibility="gone" />
 
             <TextView
-                android:id="@+id/tv_left_sub"
+                android:id="@+id/tv_left_train"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
+                android:background="@drawable/bg_train_pill"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="🚆 08:30 八王子・乗換5分"
+                android:textColor="@color/badge_normal_text"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_left_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="相原駅発"
@@ -266,10 +284,28 @@
                 android:visibility="gone" />
 
             <TextView
-                android:id="@+id/tv_right_sub"
+                android:id="@+id/tv_right_train"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
+                android:background="@drawable/bg_train_pill"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="🚆 08:41 八王子・乗換5分"
+                android:textColor="@color/badge_normal_text"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_right_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="3本目 08:43"
