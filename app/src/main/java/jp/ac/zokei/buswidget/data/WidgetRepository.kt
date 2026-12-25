@@ -14,6 +14,8 @@ object WidgetRepository {
     private const val API_BASE_URL = "https://zokei-timetable.vercel.app/api/widget-summary"
     private const val PREFS_NAME = "zokei_bus_widget_prefs"
     private const val KEY_SELECTED_LINES = "selected_lines"
+    private const val KEY_SYNC_LINES_WITH_PWA = "sync_lines_with_pwa"
+    private const val KEY_PWA_SYNCED_LINES = "pwa_synced_lines"
     private const val KEY_CACHED_JSON = "cached_json"
     private const val KEY_LAST_FETCH_EPOCH_MS = "last_fetch_epoch_ms"
     private const val KEY_LAST_ERROR = "last_error"
@@ -25,30 +27,74 @@ object WidgetRepository {
     private const val KEY_RESOLVED_DIST_STATION = "resolved_dist_station"
     private const val KEY_RESOLVED_USED_LOCATION = "resolved_used_location"
 
+    private val VALID_LINE_ID_REGEX = Regex("^[a-z0-9-]+$")
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun getSelectedLineIds(context: Context): List<String> {
-        val raw = prefs(context).getString(KEY_SELECTED_LINES, null)
-        if (raw.isNullOrBlank()) {
-            return RailwayCatalog.DEFAULT_LINE_IDS
-        }
-        val validIds = RailwayCatalog.ALL_OPTIONS.map { it.id }.toSet()
-        val parsed = raw.split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it in validIds }
-            .distinct()
+    fun isSyncLinesWithPwa(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_SYNC_LINES_WITH_PWA, true)
+    }
+
+    fun setSyncLinesWithPwa(context: Context, enabled: Boolean) {
+        prefs(context).edit()
+            .putBoolean(KEY_SYNC_LINES_WITH_PWA, enabled)
+            .apply()
+    }
+
+    fun getPwaSyncedLineIds(context: Context): List<String> {
+        return parseLineIds(prefs(context).getString(KEY_PWA_SYNCED_LINES, null))
+    }
+
+    /**
+     * Saves the latest railway line IDs read from the PWA's localStorage (`zokei_bus_notifications`).
+     * Returns true if the effective list of lines changed.
+     */
+    fun savePwaSyncedLineIds(context: Context, ids: List<String>): Boolean {
+        val cleaned = sanitizeLineIds(ids)
+        if (cleaned.isEmpty()) return false
+        val previous = getPwaSyncedLineIds(context)
+        if (previous == cleaned) return false
+        prefs(context).edit()
+            .putString(KEY_PWA_SYNCED_LINES, cleaned.joinToString(","))
+            .apply()
+        return true
+    }
+
+    fun getManualLineIds(context: Context): List<String> {
+        val parsed = parseLineIds(prefs(context).getString(KEY_SELECTED_LINES, null))
         return parsed.ifEmpty { RailwayCatalog.DEFAULT_LINE_IDS }
     }
 
+    /**
+     * Returns the effective railway line IDs for the widget:
+     * - When synced with PWA (default): uses the PWA's `selectedTrainLines` (falling back to manual/default if not yet synced)
+     * - When manual override is chosen: uses the manually selected lines
+     */
+    fun getSelectedLineIds(context: Context): List<String> {
+        if (isSyncLinesWithPwa(context)) {
+            val synced = getPwaSyncedLineIds(context)
+            if (synced.isNotEmpty()) return synced
+        }
+        return getManualLineIds(context)
+    }
+
     fun setSelectedLineIds(context: Context, ids: List<String>) {
-        val ordered = RailwayCatalog.ALL_OPTIONS
-            .map { it.id }
-            .filter { it in ids }
-        val toSave = ordered.ifEmpty { RailwayCatalog.DEFAULT_LINE_IDS }
+        val cleaned = sanitizeLineIds(ids).ifEmpty { RailwayCatalog.DEFAULT_LINE_IDS }
         prefs(context).edit()
-            .putString(KEY_SELECTED_LINES, toSave.joinToString(","))
+            .putString(KEY_SELECTED_LINES, cleaned.joinToString(","))
             .apply()
+    }
+
+    private fun parseLineIds(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return sanitizeLineIds(raw.split(","))
+    }
+
+    private fun sanitizeLineIds(ids: List<String>): List<String> {
+        return ids.map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && VALID_LINE_ID_REGEX.matches(it) }
+            .distinct()
     }
 
     fun getDisplayMode(context: Context): WidgetDisplayMode {
@@ -140,7 +186,7 @@ object WidgetRepository {
                 connectTimeout = 8000
                 readTimeout = 8000
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "ZokeiBusWidget-Android/1.1")
+                setRequestProperty("User-Agent", "ZokeiBusWidget-Android/2.1")
             }
 
             val statusCode = connection.responseCode
