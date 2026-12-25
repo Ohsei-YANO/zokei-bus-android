@@ -133,9 +133,8 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_zokei_bus)
             val displayMode = WidgetRepository.getDisplayMode(context)
 
-            // Tap widget body -> open app & launch web timetable
+            // Tap widget body -> open full-screen web timetable app directly
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
-                putExtra(MainActivity.EXTRA_OPEN_WEB, true)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val openAppPendingIntent = PendingIntent.getActivity(

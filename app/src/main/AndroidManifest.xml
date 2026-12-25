@@ -33,9 +33,9 @@
         </activity>
 
         <activity
-            android:name=".WebViewActivity"
+            android:name=".WidgetSettingsActivity"
             android:exported="false"
-            android:label="@string/webview_title"
+            android:label="ウィジェット・アプリ設定"
             android:parentActivityName=".MainActivity" />
 
         <provider
