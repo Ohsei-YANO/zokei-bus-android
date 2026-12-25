@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">造形大バス</string>
+    <string name="widget_name">東京造形大 バス・運行情報</string>
+    <string name="widget_description">相原駅⇔東京造形大学のスクールバス発車時刻と沿線鉄道の運行状況を表示します</string>
+    <string name="webview_title">東京造形大学 時刻表</string>
+    <string name="refresh_content_description">最新情報に更新</string>
+    <string name="reload">再読み込み</string>
+</resources>

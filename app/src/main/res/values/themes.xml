@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ZokeiBusWidget" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/teal_primary</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/teal_accent</item>
+        <item name="android:statusBarColor">@color/teal_primary</item>
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+</resources>
