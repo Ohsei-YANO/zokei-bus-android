@@ -32,12 +32,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".WidgetSettingsActivity"
-            android:exported="false"
-            android:label="ウィジェット・アプリ設定"
-            android:parentActivityName=".MainActivity" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

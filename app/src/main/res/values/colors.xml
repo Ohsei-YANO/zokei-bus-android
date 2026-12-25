@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand Teal (#0B5D69 family) -->
+    <!-- Brand Teal (#0B5D69 family matching zokei-timetable web app) -->
     <color name="teal_primary">#0B5D69</color>
     <color name="teal_primary_dark">#08464F</color>
     <color name="teal_accent">#0B5D69</color>
-    <color name="teal_pill_bg">#E4F3F5</color>
+    <color name="teal_pill_bg">#E6F3F5</color>
     <color name="teal_pill_text">#0B5D69</color>
 
-    <!-- App & Widget Surfaces (Light) -->
-    <color name="app_background">#F4F7F8</color>
+    <!-- App & Widget Surfaces (Light - matches #F6F5F0 / #FFFFFF / #E4E2DA) -->
+    <color name="app_background">#F6F5F0</color>
     <color name="card_surface">#FFFFFF</color>
-    <color name="card_inner_surface">#F2F7F8</color>
-    <color name="card_stroke">#D8E5E8</color>
-    <color name="refresh_btn_bg">#EBF3F5</color>
+    <color name="card_inner_surface">#FAF9F5</color>
+    <color name="card_stroke">#E4E2DA</color>
+    <color name="refresh_btn_bg">#F0EFE9</color>
 
-    <!-- Text Colors (Light) -->
-    <color name="text_primary">#0F172A</color>
-    <color name="text_secondary">#475569</color>
-    <color name="text_muted">#64748B</color>
+    <!-- Text Colors (Light - matches #111315 / #6E7680) -->
+    <color name="text_primary">#111315</color>
+    <color name="text_secondary">#4A525A</color>
+    <color name="text_muted">#6E7680</color>
     <color name="status_stopped_text">#B45309</color>
 
     <!-- Railway Status Badges (Light) -->
