@@ -253,6 +253,101 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- Widget Display Mode & Location Auto-Direction Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_widget_card"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ウィジェットの表示モード・現在地切替"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="大学キャンパス（500m以内）にいるときは「大学→相原駅」、それ以外は「相原駅→大学」へ自動切替し、発車順に2便を大きく表示します。"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp" />
+
+                <RadioGroup
+                    android:id="@+id/radio_group_display_mode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp">
+
+                    <RadioButton
+                        android:id="@+id/radio_mode_auto_location"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:buttonTint="@color/teal_accent"
+                        android:text="現在地で方面を自動切替（発車順に2便表示）"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <RadioButton
+                        android:id="@+id/radio_mode_both_directions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:buttonTint="@color/teal_accent"
+                        android:text="両方面を並べて表示（駅→大学 / 大学→駅）"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+                </RadioGroup>
+
+                <TextView
+                    android:id="@+id/tv_location_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_widget_direction_card"
+                    android:padding="10dp"
+                    android:text="現在地ステータスを確認中..."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_request_location"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="位置情報を許可する"
+                        android:textColor="@color/teal_pill_text"
+                        android:textSize="12sp"
+                        android:visibility="gone"
+                        app:backgroundTint="@color/teal_pill_bg"
+                        app:cornerRadius="10dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_request_bg_location"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="バックグラウンド常に許可（おすすめ）"
+                        android:textColor="@color/teal_accent"
+                        android:textSize="12sp"
+                        android:visibility="gone"
+                        app:cornerRadius="10dp"
+                        app:strokeColor="@color/card_stroke" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Railway Selection Settings Card -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -292,7 +387,7 @@
                 android:layout_marginTop="14dp"
                 android:layout_marginBottom="12dp"
                 android:gravity="center"
-                android:text="ウィジェットは15分ごとに自動更新されます（手動更新ボタンで即時更新可能）"
+                android:text="ウィジェットは15分ごとに自動更新されます（方面バーのタップで手動反転も可能）"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
         </LinearLayout>

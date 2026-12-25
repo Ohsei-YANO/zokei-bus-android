@@ -12,7 +12,10 @@ import androidx.core.content.ContextCompat
 import jp.ac.zokei.buswidget.MainActivity
 import jp.ac.zokei.buswidget.R
 import jp.ac.zokei.buswidget.data.BusDirection
+import jp.ac.zokei.buswidget.data.BusRouteDirection
+import jp.ac.zokei.buswidget.data.LocationDirectionResolver
 import jp.ac.zokei.buswidget.data.RailwayStatus
+import jp.ac.zokei.buswidget.data.WidgetDisplayMode
 import jp.ac.zokei.buswidget.data.WidgetRepository
 import jp.ac.zokei.buswidget.data.WidgetSummary
 import kotlinx.coroutines.CoroutineScope
@@ -47,23 +50,43 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             appWidgetManager.updateAppWidget(widgetId, views)
         }
 
-        // Fetch fresh data immediately on update
-        refreshImmediatelyAsync(context)
+        refreshImmediatelyAsync(context, resetManualOverride = false)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) {
-            updateAllWidgets(context, isRefreshing = true)
-            refreshImmediatelyAsync(context)
+        when (intent.action) {
+            ACTION_REFRESH -> {
+                WidgetRepository.setManualDirectionOverride(context, null)
+                updateAllWidgets(context, isRefreshing = true)
+                refreshImmediatelyAsync(context, resetManualOverride = true)
+            }
+            ACTION_TOGGLE_DIRECTION -> {
+                val current = WidgetRepository.getEffectiveDirection(context)
+                val next = current.opposite()
+                val autoResolved = WidgetRepository.getLastResolvedDirection(context)
+                // If toggling back to the auto-resolved direction, clear manual override
+                if (next == autoResolved) {
+                    WidgetRepository.setManualDirectionOverride(context, null)
+                } else {
+                    WidgetRepository.setManualDirectionOverride(context, next)
+                }
+                updateAllWidgets(context, isRefreshing = false)
+            }
         }
     }
 
-    private fun refreshImmediatelyAsync(context: Context) {
+    private fun refreshImmediatelyAsync(context: Context, resetManualOverride: Boolean) {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                if (resetManualOverride) {
+                    WidgetRepository.setManualDirectionOverride(appContext, null)
+                }
+                if (WidgetRepository.getDisplayMode(appContext) == WidgetDisplayMode.AUTO_LOCATION_TWO_BUSES) {
+                    LocationDirectionResolver.resolveAndSave(appContext)
+                }
                 WidgetRepository.fetchAndCache(appContext)
                 updateAllWidgets(appContext, isRefreshing = false)
             } finally {
@@ -74,6 +97,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "jp.ac.zokei.buswidget.ACTION_REFRESH"
+        const val ACTION_TOGGLE_DIRECTION = "jp.ac.zokei.buswidget.ACTION_TOGGLE_DIRECTION"
 
         fun updateAllWidgets(context: Context, isRefreshing: Boolean = false) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -107,6 +131,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             isRefreshing: Boolean
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_zokei_bus)
+            val displayMode = WidgetRepository.getDisplayMode(context)
 
             // Tap widget body -> open app & launch web timetable
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
@@ -121,7 +146,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
 
-            // Tap refresh button -> immediate API fetch
+            // Tap refresh button -> immediate API + location fetch
             val refreshIntent = Intent(context, ZokeiBusWidgetProvider::class.java).apply {
                 action = ACTION_REFRESH
             }
@@ -133,32 +158,29 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.btn_refresh, refreshPendingIntent)
 
+            // Tap direction bar -> quick manual flip between 大学→相原駅 and 相原駅→大学
+            val toggleIntent = Intent(context, ZokeiBusWidgetProvider::class.java).apply {
+                action = ACTION_TOGGLE_DIRECTION
+            }
+            val togglePendingIntent = PendingIntent.getBroadcast(
+                context,
+                1003,
+                toggleIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.bar_direction_header, togglePendingIntent)
+
             if (summary == null) {
                 views.setTextViewText(R.id.tv_schedule_label, "東京造形大バス")
                 views.setTextViewText(
                     R.id.tv_updated_time,
                     if (isRefreshing) "更新中..." else "未取得"
                 )
-                bindLoadingOrErrorDirection(
-                    views = views,
-                    labelId = R.id.tv_from_station_label,
-                    timeId = R.id.tv_from_station_time,
-                    countdownId = R.id.tv_from_station_countdown,
-                    subId = R.id.tv_from_station_sub,
-                    statusId = R.id.tv_from_station_status,
-                    label = "相原駅 → 大学",
-                    isRefreshing = isRefreshing
-                )
-                bindLoadingOrErrorDirection(
-                    views = views,
-                    labelId = R.id.tv_from_univ_label,
-                    timeId = R.id.tv_from_univ_time,
-                    countdownId = R.id.tv_from_univ_countdown,
-                    subId = R.id.tv_from_univ_sub,
-                    statusId = R.id.tv_from_univ_status,
-                    label = "大学 → 相原駅",
-                    isRefreshing = isRefreshing
-                )
+                views.setViewVisibility(R.id.bar_direction_header, View.GONE)
+                views.setViewVisibility(R.id.card_right, View.VISIBLE)
+                views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_direction_card)
+                bindLoadingCard(views, true, "相原駅 → 大学", isRefreshing)
+                bindLoadingCard(views, false, "大学 → 相原駅", isRefreshing)
                 hideAllRailwayBadges(views)
                 views.setViewVisibility(R.id.tv_railway_placeholder, View.VISIBLE)
                 views.setTextViewText(
@@ -170,36 +192,17 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
 
             // Header
             views.setTextViewText(R.id.tv_schedule_label, summary.bus.scheduleLabel)
-            val updatedLabel = if (isRefreshing) {
-                "更新中..."
+            views.setTextViewText(
+                R.id.tv_updated_time,
+                if (isRefreshing) "更新中..." else "更新 ${summary.jst.time}"
+            )
+
+            // Body
+            if (displayMode == WidgetDisplayMode.AUTO_LOCATION_TWO_BUSES) {
+                bindAutoLocationTwoBusesMode(context, views, summary)
             } else {
-                "更新 ${summary.jst.time}"
+                bindBothDirectionsMode(context, views, summary)
             }
-            views.setTextViewText(R.id.tv_updated_time, updatedLabel)
-
-            // Left column: 相原駅 → 大学
-            bindDirection(
-                views = views,
-                isSuspended = summary.bus.isSuspended,
-                direction = summary.bus.fromStation,
-                labelId = R.id.tv_from_station_label,
-                timeId = R.id.tv_from_station_time,
-                countdownId = R.id.tv_from_station_countdown,
-                subId = R.id.tv_from_station_sub,
-                statusId = R.id.tv_from_station_status
-            )
-
-            // Right column: 大学 → 相原駅
-            bindDirection(
-                views = views,
-                isSuspended = summary.bus.isSuspended,
-                direction = summary.bus.fromUniv,
-                labelId = R.id.tv_from_univ_label,
-                timeId = R.id.tv_from_univ_time,
-                countdownId = R.id.tv_from_univ_countdown,
-                subId = R.id.tv_from_univ_sub,
-                statusId = R.id.tv_from_univ_status
-            )
 
             // Bottom railway badges
             bindRailwayBadges(context, views, summary.railways)
@@ -207,16 +210,146 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             return views
         }
 
-        private fun bindLoadingOrErrorDirection(
+        private fun bindAutoLocationTwoBusesMode(
+            context: Context,
             views: RemoteViews,
-            labelId: Int,
-            timeId: Int,
-            countdownId: Int,
-            subId: Int,
-            statusId: Int,
+            summary: WidgetSummary
+        ) {
+            val manualOverride = WidgetRepository.getManualDirectionOverride(context)
+            val resolution = WidgetRepository.getLastLocationResolution(context)
+            val effectiveDir = manualOverride ?: resolution.direction
+
+            val busDirection = when (effectiveDir) {
+                BusRouteDirection.FROM_STATION -> summary.bus.fromStation
+                BusRouteDirection.FROM_UNIV -> summary.bus.fromUniv
+            }
+
+            // Direction bar header
+            views.setViewVisibility(R.id.bar_direction_header, View.VISIBLE)
+            val headerPrefix = if (manualOverride != null) {
+                "手動切替"
+            } else if (resolution.usedLocation) {
+                "📍 ${resolution.areaLabel}"
+            } else {
+                "📍 自動"
+            }
+            views.setTextViewText(R.id.tv_active_direction, "$headerPrefix  ${busDirection.label}")
+            views.setTextViewText(
+                R.id.tv_direction_switch_hint,
+                if (manualOverride != null) "自動に戻す ⇄" else "逆方面 ⇄"
+            )
+
+            // Highlight 1st bus card
+            views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_primary_card)
+            views.setTextColor(R.id.tv_left_label, ContextCompat.getColor(context, R.color.teal_accent))
+            views.setTextColor(R.id.tv_right_label, ContextCompat.getColor(context, R.color.text_secondary))
+
+            // Suspended or after last bus -> single full-width message card
+            if (summary.bus.isSuspended) {
+                views.setViewVisibility(R.id.card_right, View.GONE)
+                views.setTextViewText(R.id.tv_left_label, busDirection.label)
+                views.setViewVisibility(R.id.tv_left_time, View.GONE)
+                views.setViewVisibility(R.id.tv_left_countdown, View.GONE)
+                views.setViewVisibility(R.id.tv_left_status, View.VISIBLE)
+                views.setTextViewText(R.id.tv_left_status, "本日運休")
+                val nextText = busDirection.nextOperatingFirstBus?.let {
+                    "次回運行: ${it.date} ${it.time} 始発"
+                } ?: "次回運行未定"
+                views.setTextViewText(R.id.tv_left_sub, nextText)
+                return
+            }
+
+            if (busDirection.isAfterLastBus || busDirection.next.isEmpty()) {
+                views.setViewVisibility(R.id.card_right, View.GONE)
+                views.setTextViewText(R.id.tv_left_label, busDirection.label)
+                views.setViewVisibility(R.id.tv_left_time, View.GONE)
+                views.setViewVisibility(R.id.tv_left_countdown, View.GONE)
+                views.setViewVisibility(R.id.tv_left_status, View.VISIBLE)
+                views.setTextViewText(R.id.tv_left_status, "本日の運行終了")
+                val nextText = busDirection.nextOperatingFirstBus?.let {
+                    "次回運行: ${it.date} ${it.time} 始発"
+                } ?: "明日の始発待ち"
+                views.setTextViewText(R.id.tv_left_sub, nextText)
+                return
+            }
+
+            // Show 1st departure on Left card & 2nd departure on Right card
+            views.setViewVisibility(R.id.card_right, View.VISIBLE)
+
+            val first = busDirection.next[0]
+            val second = busDirection.next.getOrNull(1)
+            val third = busDirection.next.getOrNull(2)
+            val originStop = if (effectiveDir == BusRouteDirection.FROM_UNIV) "大学発" else "相原駅発"
+
+            // Left card: 1st bus
+            views.setTextViewText(R.id.tv_left_label, "1本目（次発）")
+            views.setViewVisibility(R.id.tv_left_status, View.GONE)
+            views.setViewVisibility(R.id.tv_left_time, View.VISIBLE)
+            views.setViewVisibility(R.id.tv_left_countdown, View.VISIBLE)
+            views.setTextViewText(R.id.tv_left_time, first.time)
+            views.setTextViewText(R.id.tv_left_countdown, formatMinutesUntil(first.minutesUntil))
+            views.setTextViewText(
+                R.id.tv_left_sub,
+                if (second == null) "$originStop（最終便）" else originStop
+            )
+
+            // Right card: 2nd bus
+            views.setTextViewText(R.id.tv_right_label, "2本目（次々発）")
+            if (second != null) {
+                views.setViewVisibility(R.id.tv_right_status, View.GONE)
+                views.setViewVisibility(R.id.tv_right_time, View.VISIBLE)
+                views.setViewVisibility(R.id.tv_right_countdown, View.VISIBLE)
+                views.setTextViewText(R.id.tv_right_time, second.time)
+                views.setTextViewText(R.id.tv_right_countdown, formatMinutesUntil(second.minutesUntil))
+                val thirdText = if (third != null) "3本目 ${third.time}" else "この便が最終"
+                views.setTextViewText(R.id.tv_right_sub, thirdText)
+            } else {
+                views.setViewVisibility(R.id.tv_right_time, View.GONE)
+                views.setViewVisibility(R.id.tv_right_countdown, View.GONE)
+                views.setViewVisibility(R.id.tv_right_status, View.VISIBLE)
+                views.setTextViewText(R.id.tv_right_status, "2本目なし")
+                views.setTextViewText(R.id.tv_right_sub, "左の便が最終便です")
+            }
+        }
+
+        private fun bindBothDirectionsMode(
+            context: Context,
+            views: RemoteViews,
+            summary: WidgetSummary
+        ) {
+            views.setViewVisibility(R.id.bar_direction_header, View.GONE)
+            views.setViewVisibility(R.id.card_right, View.VISIBLE)
+            views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_direction_card)
+            val secondaryColor = ContextCompat.getColor(context, R.color.text_secondary)
+            views.setTextColor(R.id.tv_left_label, secondaryColor)
+            views.setTextColor(R.id.tv_right_label, secondaryColor)
+
+            bindDirectionCard(
+                views = views,
+                isLeft = true,
+                isSuspended = summary.bus.isSuspended,
+                direction = summary.bus.fromStation
+            )
+            bindDirectionCard(
+                views = views,
+                isLeft = false,
+                isSuspended = summary.bus.isSuspended,
+                direction = summary.bus.fromUniv
+            )
+        }
+
+        private fun bindLoadingCard(
+            views: RemoteViews,
+            isLeft: Boolean,
             label: String,
             isRefreshing: Boolean
         ) {
+            val labelId = if (isLeft) R.id.tv_left_label else R.id.tv_right_label
+            val timeId = if (isLeft) R.id.tv_left_time else R.id.tv_right_time
+            val countdownId = if (isLeft) R.id.tv_left_countdown else R.id.tv_right_countdown
+            val statusId = if (isLeft) R.id.tv_left_status else R.id.tv_right_status
+            val subId = if (isLeft) R.id.tv_left_sub else R.id.tv_right_sub
+
             views.setTextViewText(labelId, label)
             views.setViewVisibility(timeId, View.GONE)
             views.setViewVisibility(countdownId, View.GONE)
@@ -225,16 +358,18 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(subId, if (isRefreshing) "APIから取得中" else "更新ボタンを押してください")
         }
 
-        private fun bindDirection(
+        private fun bindDirectionCard(
             views: RemoteViews,
+            isLeft: Boolean,
             isSuspended: Boolean,
-            direction: BusDirection,
-            labelId: Int,
-            timeId: Int,
-            countdownId: Int,
-            subId: Int,
-            statusId: Int
+            direction: BusDirection
         ) {
+            val labelId = if (isLeft) R.id.tv_left_label else R.id.tv_right_label
+            val timeId = if (isLeft) R.id.tv_left_time else R.id.tv_right_time
+            val countdownId = if (isLeft) R.id.tv_left_countdown else R.id.tv_right_countdown
+            val statusId = if (isLeft) R.id.tv_left_status else R.id.tv_right_status
+            val subId = if (isLeft) R.id.tv_left_sub else R.id.tv_right_sub
+
             views.setTextViewText(labelId, direction.label)
 
             if (isSuspended) {
@@ -261,7 +396,6 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 return
             }
 
-            // Normal operating state
             views.setViewVisibility(statusId, View.GONE)
             views.setViewVisibility(timeId, View.VISIBLE)
             views.setViewVisibility(countdownId, View.VISIBLE)
@@ -300,9 +434,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
 
             views.setViewVisibility(R.id.tv_railway_placeholder, View.GONE)
 
-            // Prioritize alerted lines (suspended > delay/resumed > info > normal) so disruptions are never hidden
             val sorted = railways.sortedBy { severityRank(it.level) }
-
             val maxDirectSlots = if (sorted.size <= 3) sorted.size else 2
             val slotIds = listOf(R.id.badge_rail_1, R.id.badge_rail_2, R.id.badge_rail_3)
             val compactMode = sorted.size > 1
