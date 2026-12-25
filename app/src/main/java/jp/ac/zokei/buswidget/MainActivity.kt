@@ -476,7 +476,7 @@ class MainActivity : AppCompatActivity() {
         val effectiveLineIds = WidgetRepository.getSelectedLineIds(this)
         val manualLineIds = WidgetRepository.getManualLineIds(this)
         val cachedRailwaysById = WidgetRepository.getCachedSummary(this)?.railways?.associateBy { it.id }.orEmpty()
-        val catalogById = RailwayCatalog.ALL_OPTIONS.associateBy { it.id }
+        val catalogById = RailwayCatalog.FULL_CATALOG_BY_ID
 
         val effectiveLinesDetailed = JSONArray()
         effectiveLineIds.forEach { id ->
@@ -543,12 +543,20 @@ class MainActivity : AppCompatActivity() {
 
               function syncPwaLinesFromStorage() {
                 try {
+                  var DEFAULT_PWA_LINES = ['yokohama', 'chuo-rapid', 'keio-sagamihara'];
                   var raw = localStorage.getItem(PWA_PREFS_KEY);
-                  if (!raw) return;
-                  var parsed = JSON.parse(raw);
-                  if (parsed && Array.isArray(parsed.selectedTrainLines) && parsed.selectedTrainLines.length > 0) {
-                    window.ZokeiAndroidBridge.syncPwaSelectedLines(JSON.stringify(parsed.selectedTrainLines));
+                  if (!raw) {
+                    window.ZokeiAndroidBridge.syncPwaSelectedLines(JSON.stringify(DEFAULT_PWA_LINES));
+                    return;
                   }
+                  var parsed = JSON.parse(raw);
+                  var isCustomized = !!(parsed && parsed.hasCustomizedLines);
+                  var schemaVer = (parsed && parsed.schemaVersion) || 0;
+                  var rawLines = parsed && Array.isArray(parsed.selectedTrainLines) ? parsed.selectedTrainLines : [];
+                  var effectiveLines = (rawLines.length > 0 && isCustomized && (schemaVer >= 7 || rawLines.length < 40))
+                    ? rawLines
+                    : DEFAULT_PWA_LINES;
+                  window.ZokeiAndroidBridge.syncPwaSelectedLines(JSON.stringify(effectiveLines));
                   if (parsed && typeof parsed.transferMinutes === 'number') {
                     window.ZokeiAndroidBridge.syncPwaTransferMinutes(Math.round(parsed.transferMinutes));
                   }
@@ -625,12 +633,19 @@ class MainActivity : AppCompatActivity() {
 
                 var railwaySectionHtml = '';
                 if (syncWithPwa) {
-                  var syncedChips = (state.effectiveLines || []).map(function(item) {
+                  var allSynced = state.effectiveLines || [];
+                  var maxPreviewChips = 6;
+                  var visibleSynced = allSynced.slice(0, maxPreviewChips);
+                  var extraCount = allSynced.length - visibleSynced.length;
+                  var syncedChips = visibleSynced.map(function(item) {
                     return '<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;background:' + surface + ';color:' + textPrimary + ';border:1px solid ' + border + ';">' +
                       '<span style="width:8px;height:8px;border-radius:999px;background:' + esc(item.colorHex) + ';flex-shrink:0;"></span>' +
                       '<span>' + esc(item.shortName) + '</span>' +
                     '</span>';
                   }).join('');
+                  if (extraCount > 0) {
+                    syncedChips += '<span style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;background:' + surface + ';color:' + textMuted + ';border:1px solid ' + border + ';">他 ' + extraCount + ' 路線</span>';
+                  }
 
                   railwaySectionHtml =
                     '<div style="margin-top:14px;padding:12px;border-radius:12px;background:' + innerBg + ';border:1px solid ' + border + ';">' +
