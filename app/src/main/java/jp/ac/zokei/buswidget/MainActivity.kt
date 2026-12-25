@@ -1,5 +1,6 @@
 package jp.ac.zokei.buswidget
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -7,20 +8,25 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import jp.ac.zokei.buswidget.data.BusDirection
+import jp.ac.zokei.buswidget.data.LocationDirectionResolver
 import jp.ac.zokei.buswidget.data.RailwayCatalog
 import jp.ac.zokei.buswidget.data.RailwayStatus
+import jp.ac.zokei.buswidget.data.WidgetDisplayMode
 import jp.ac.zokei.buswidget.data.WidgetRepository
 import jp.ac.zokei.buswidget.data.WidgetSummary
 import jp.ac.zokei.buswidget.databinding.ActivityMainBinding
@@ -38,6 +44,31 @@ class MainActivity : AppCompatActivity() {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val lineCheckBoxes = linkedMapOf<String, CheckBox>()
     private var suppressCheckboxListener = false
+    private var suppressModeListener = false
+
+    private val requestLocationLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            Toast.makeText(this, "位置情報を許可しました。現在地から方面を判定します", Toast.LENGTH_SHORT).show()
+            WidgetRepository.setManualDirectionOverride(this, null)
+            refreshDataAndWidgets(showToastOnDone = false)
+        } else {
+            Toast.makeText(this, "位置情報が許可されませんでした（手動切替は利用可能です）", Toast.LENGTH_LONG).show()
+            updateLocationStatusUi()
+        }
+    }
+
+    private val requestBackgroundLocationLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            Toast.makeText(this, "バックグラウンド位置情報を許可しました", Toast.LENGTH_SHORT).show()
+        }
+        updateLocationStatusUi()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,14 +78,21 @@ class MainActivity : AppCompatActivity() {
         WidgetUpdateWorker.schedulePeriodic(this)
 
         setupButtons()
+        setupDisplayModeControls()
         setupRailwayCheckboxes()
         renderPreview(WidgetRepository.getCachedSummary(this))
+        updateLocationStatusUi()
         refreshDataAndWidgets()
 
         if (intent?.getBooleanExtra(EXTRA_OPEN_WEB, false) == true) {
             intent.removeExtra(EXTRA_OPEN_WEB)
             openTimetableWebApp()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateLocationStatusUi()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -81,7 +119,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnRefreshNow.setOnClickListener {
+            WidgetRepository.setManualDirectionOverride(this, null)
             refreshDataAndWidgets(showToastOnDone = true)
+        }
+
+        binding.btnRequestLocation.setOnClickListener {
+            requestLocationLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+
+        binding.btnRequestBgLocation.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                // Android 11+ opens app permission settings directly or prompts background permission
+                try {
+                    requestBackgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                } catch (_: Exception) {
+                    openAppSettings()
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                requestBackgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            }
         }
 
         val appWidgetManager = AppWidgetManager.getInstance(this)
@@ -101,6 +162,76 @@ class MainActivity : AppCompatActivity() {
         } else {
             binding.btnPinWidget.visibility = View.GONE
         }
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null)
+        )
+        startActivity(intent)
+    }
+
+    private fun setupDisplayModeControls() {
+        val currentMode = WidgetRepository.getDisplayMode(this)
+        suppressModeListener = true
+        when (currentMode) {
+            WidgetDisplayMode.AUTO_LOCATION_TWO_BUSES ->
+                binding.radioModeAutoLocation.isChecked = true
+            WidgetDisplayMode.BOTH_DIRECTIONS ->
+                binding.radioModeBothDirections.isChecked = true
+        }
+        suppressModeListener = false
+
+        binding.radioGroupDisplayMode.setOnCheckedChangeListener { _, checkedId ->
+            if (suppressModeListener) return@setOnCheckedChangeListener
+            val newMode = when (checkedId) {
+                R.id.radio_mode_both_directions -> WidgetDisplayMode.BOTH_DIRECTIONS
+                else -> WidgetDisplayMode.AUTO_LOCATION_TWO_BUSES
+            }
+            WidgetRepository.setDisplayMode(this, newMode)
+            WidgetRepository.setManualDirectionOverride(this, null)
+            updateLocationStatusUi()
+            refreshDataAndWidgets(showToastOnDone = false)
+        }
+    }
+
+    private fun updateLocationStatusUi() {
+        val hasFg = LocationDirectionResolver.hasLocationPermission(this)
+        val hasBg = LocationDirectionResolver.hasBackgroundLocationPermission(this)
+        val resolution = WidgetRepository.getLastLocationResolution(this)
+        val manual = WidgetRepository.getManualDirectionOverride(this)
+        val effectiveDir = manual ?: resolution.direction
+
+        if (!hasFg) {
+            binding.tvLocationStatus.text =
+                "位置情報：未許可\n許可すると大学キャンパス付近で「大学 → 相原駅」、それ以外で「相原駅 → 大学」に自動で切り替わります。"
+            binding.btnRequestLocation.visibility = View.VISIBLE
+            binding.btnRequestBgLocation.visibility = View.GONE
+            return
+        }
+
+        binding.btnRequestLocation.visibility = View.GONE
+        binding.btnRequestBgLocation.visibility =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasBg) View.VISIBLE else View.GONE
+
+        val distText = resolution.distanceToUnivMeters?.let { distM ->
+            if (distM >= 1000) {
+                String.format("大学まで約 %.1fkm", distM / 1000.0)
+            } else {
+                "大学まで約 ${distM}m"
+            }
+        } ?: "距離未計測"
+
+        val bgNote = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasBg) {
+            "\n※ 15分ごとの自動更新でも位置判定するには「常に許可」がおすすめです"
+        } else {
+            ""
+        }
+
+        val overrideNote = if (manual != null) "（ウィジェットで手動反転中）" else ""
+        binding.tvLocationStatus.text =
+            "📍 ${resolution.areaLabel}（$distText）→ 表示方面：「${effectiveDir.label}」$overrideNote$bgNote"
     }
 
     private fun setupRailwayCheckboxes() {
@@ -178,9 +309,13 @@ class MainActivity : AppCompatActivity() {
         ZokeiBusWidgetProvider.updateAllWidgets(this, isRefreshing = true)
 
         uiScope.launch {
+            if (WidgetRepository.getDisplayMode(this@MainActivity) == WidgetDisplayMode.AUTO_LOCATION_TWO_BUSES) {
+                LocationDirectionResolver.resolveAndSave(this@MainActivity)
+            }
             val result = WidgetRepository.fetchAndCache(this@MainActivity)
             ZokeiBusWidgetProvider.updateAllWidgets(this@MainActivity, isRefreshing = false)
             binding.btnRefreshNow.isEnabled = true
+            updateLocationStatusUi()
 
             result.onSuccess { summary ->
                 renderPreview(summary)

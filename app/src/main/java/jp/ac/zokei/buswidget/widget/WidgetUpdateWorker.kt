@@ -10,6 +10,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import jp.ac.zokei.buswidget.data.LocationDirectionResolver
+import jp.ac.zokei.buswidget.data.WidgetDisplayMode
 import jp.ac.zokei.buswidget.data.WidgetRepository
 import java.util.concurrent.TimeUnit
 
@@ -19,6 +21,10 @@ class WidgetUpdateWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (WidgetRepository.getDisplayMode(applicationContext) == WidgetDisplayMode.AUTO_LOCATION_TWO_BUSES) {
+            WidgetRepository.setManualDirectionOverride(applicationContext, null)
+            LocationDirectionResolver.resolveAndSave(applicationContext)
+        }
         val fetchResult = WidgetRepository.fetchAndCache(applicationContext)
         ZokeiBusWidgetProvider.updateAllWidgets(applicationContext, isRefreshing = false)
         return if (fetchResult.isSuccess) {

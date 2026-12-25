@@ -17,6 +17,13 @@ object WidgetRepository {
     private const val KEY_CACHED_JSON = "cached_json"
     private const val KEY_LAST_FETCH_EPOCH_MS = "last_fetch_epoch_ms"
     private const val KEY_LAST_ERROR = "last_error"
+    private const val KEY_DISPLAY_MODE = "display_mode"
+    private const val KEY_MANUAL_DIRECTION_OVERRIDE = "manual_direction_override"
+    private const val KEY_RESOLVED_DIRECTION = "resolved_direction"
+    private const val KEY_RESOLVED_AREA_LABEL = "resolved_area_label"
+    private const val KEY_RESOLVED_DIST_UNIV = "resolved_dist_univ"
+    private const val KEY_RESOLVED_DIST_STATION = "resolved_dist_station"
+    private const val KEY_RESOLVED_USED_LOCATION = "resolved_used_location"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -42,6 +49,68 @@ object WidgetRepository {
         prefs(context).edit()
             .putString(KEY_SELECTED_LINES, toSave.joinToString(","))
             .apply()
+    }
+
+    fun getDisplayMode(context: Context): WidgetDisplayMode {
+        return WidgetDisplayMode.fromPref(prefs(context).getString(KEY_DISPLAY_MODE, null))
+    }
+
+    fun setDisplayMode(context: Context, mode: WidgetDisplayMode) {
+        prefs(context).edit()
+            .putString(KEY_DISPLAY_MODE, mode.prefValue)
+            .apply()
+    }
+
+    fun getManualDirectionOverride(context: Context): BusRouteDirection? {
+        return BusRouteDirection.fromPref(prefs(context).getString(KEY_MANUAL_DIRECTION_OVERRIDE, null))
+    }
+
+    fun setManualDirectionOverride(context: Context, direction: BusRouteDirection?) {
+        val editor = prefs(context).edit()
+        if (direction == null) {
+            editor.remove(KEY_MANUAL_DIRECTION_OVERRIDE)
+        } else {
+            editor.putString(KEY_MANUAL_DIRECTION_OVERRIDE, direction.prefValue)
+        }
+        editor.apply()
+    }
+
+    fun saveLocationResolution(context: Context, resolution: LocationResolution) {
+        val editor = prefs(context).edit()
+            .putString(KEY_RESOLVED_DIRECTION, resolution.direction.prefValue)
+            .putString(KEY_RESOLVED_AREA_LABEL, resolution.areaLabel)
+            .putBoolean(KEY_RESOLVED_USED_LOCATION, resolution.usedLocation)
+        if (resolution.distanceToUnivMeters != null) {
+            editor.putInt(KEY_RESOLVED_DIST_UNIV, resolution.distanceToUnivMeters)
+        } else {
+            editor.remove(KEY_RESOLVED_DIST_UNIV)
+        }
+        if (resolution.distanceToStationMeters != null) {
+            editor.putInt(KEY_RESOLVED_DIST_STATION, resolution.distanceToStationMeters)
+        } else {
+            editor.remove(KEY_RESOLVED_DIST_STATION)
+        }
+        editor.apply()
+    }
+
+    fun getLastResolvedDirection(context: Context): BusRouteDirection {
+        return BusRouteDirection.fromPref(prefs(context).getString(KEY_RESOLVED_DIRECTION, null))
+            ?: BusRouteDirection.FROM_STATION
+    }
+
+    fun getLastLocationResolution(context: Context): LocationResolution {
+        val p = prefs(context)
+        return LocationResolution(
+            direction = getLastResolvedDirection(context),
+            areaLabel = p.getString(KEY_RESOLVED_AREA_LABEL, "自動判定") ?: "自動判定",
+            distanceToUnivMeters = if (p.contains(KEY_RESOLVED_DIST_UNIV)) p.getInt(KEY_RESOLVED_DIST_UNIV, 0) else null,
+            distanceToStationMeters = if (p.contains(KEY_RESOLVED_DIST_STATION)) p.getInt(KEY_RESOLVED_DIST_STATION, 0) else null,
+            usedLocation = p.getBoolean(KEY_RESOLVED_USED_LOCATION, false)
+        )
+    }
+
+    fun getEffectiveDirection(context: Context): BusRouteDirection {
+        return getManualDirectionOverride(context) ?: getLastResolvedDirection(context)
     }
 
     fun getCachedSummary(context: Context): WidgetSummary? {
@@ -71,7 +140,7 @@ object WidgetRepository {
                 connectTimeout = 8000
                 readTimeout = 8000
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "ZokeiBusWidget-Android/1.0")
+                setRequestProperty("User-Agent", "ZokeiBusWidget-Android/1.1")
             }
 
             val statusCode = connection.responseCode
