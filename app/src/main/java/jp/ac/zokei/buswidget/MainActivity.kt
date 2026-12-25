@@ -28,7 +28,6 @@ import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import jp.ac.zokei.buswidget.data.AppUpdater
@@ -106,7 +105,6 @@ class MainActivity : AppCompatActivity() {
             binding.webView.loadUrl(WidgetRepository.WEB_APP_URL)
         }
 
-        // Quietly keep location/widget cache & update status fresh
         refreshWidgetsAndLocation(showToast = false)
         checkForAppUpdates(userInitiated = false)
     }
@@ -473,14 +471,35 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        val selectedArr = JSONArray()
-        WidgetRepository.getSelectedLineIds(this).forEach { selectedArr.put(it) }
+        val syncWithPwa = WidgetRepository.isSyncLinesWithPwa(this)
+        val effectiveLineIds = WidgetRepository.getSelectedLineIds(this)
+        val manualLineIds = WidgetRepository.getManualLineIds(this)
+        val cachedRailwaysById = WidgetRepository.getCachedSummary(this)?.railways?.associateBy { it.id }.orEmpty()
+        val catalogById = RailwayCatalog.ALL_OPTIONS.associateBy { it.id }
+
+        val effectiveLinesDetailed = JSONArray()
+        effectiveLineIds.forEach { id ->
+            val cached = cachedRailwaysById[id]
+            val cat = catalogById[id]
+            effectiveLinesDetailed.put(
+                JSONObject().apply {
+                    put("id", id)
+                    put("shortName", cached?.shortName ?: cat?.shortName ?: id)
+                    put("colorHex", cached?.color ?: cat?.colorHex ?: "#0B5D69")
+                }
+            )
+        }
+
+        val manualLinesArr = JSONArray()
+        manualLineIds.forEach { manualLinesArr.put(it) }
 
         val canPin = AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported
 
         return JSONObject().apply {
             put("displayMode", WidgetRepository.getDisplayMode(this@MainActivity).prefValue)
-            put("selectedLines", selectedArr)
+            put("syncLinesWithPwa", syncWithPwa)
+            put("effectiveLines", effectiveLinesDetailed)
+            put("manualSelectedLines", manualLinesArr)
             put("allLines", allLinesArr)
             put("hasLocationPermission", hasFg)
             put("needsBackgroundPrompt", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && hasFg && !hasBg)
@@ -505,10 +524,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Seamlessly embeds native-styled Android Widget & App Update settings directly
-     * inside the web app's own Settings tab using the exact same design system
-     * (neutral paper/charcoal surfaces, hairline borders, monochrome active pills, teal accent).
-     * Never overlays or obstructs the web app header or weather display.
+     * 1) Hooks localStorage (`zokei_bus_notifications.selectedTrainLines`) so any railway selection
+     *    made in the PWA automatically syncs to the Android home screen widget in real time.
+     * 2) Seamlessly embeds native-styled Android Widget & App Update settings inside the PWA's
+     *    Settings tab using the exact same light/dark visual design tokens.
      */
     private fun injectAndroidSettingsIntegration(webView: WebView?) {
         webView ?: return
@@ -516,7 +535,34 @@ class MainActivity : AppCompatActivity() {
             (function() {
               if (!window.ZokeiAndroidBridge) return;
               var WRAPPER_ID = 'zokei-android-inline-settings';
+              var PWA_PREFS_KEY = 'zokei_bus_notifications';
               var scheduled = false;
+
+              function syncPwaLinesFromStorage() {
+                try {
+                  var raw = localStorage.getItem(PWA_PREFS_KEY);
+                  if (!raw) return;
+                  var parsed = JSON.parse(raw);
+                  if (parsed && Array.isArray(parsed.selectedTrainLines) && parsed.selectedTrainLines.length > 0) {
+                    window.ZokeiAndroidBridge.syncPwaSelectedLines(JSON.stringify(parsed.selectedTrainLines));
+                  }
+                } catch (e) {}
+              }
+
+              // Hook Storage.prototype.setItem once so PWA railway changes immediately sync to widget
+              if (!window.__zokeiStorageHooked) {
+                window.__zokeiStorageHooked = true;
+                try {
+                  var origSetItem = Storage.prototype.setItem;
+                  Storage.prototype.setItem = function(k, v) {
+                    origSetItem.apply(this, arguments);
+                    if (k === PWA_PREFS_KEY) {
+                      setTimeout(syncPwaLinesFromStorage, 0);
+                    }
+                  };
+                } catch (e) {}
+              }
+              syncPwaLinesFromStorage();
 
               function notifyTheme() {
                 try {
@@ -540,8 +586,9 @@ class MainActivity : AppCompatActivity() {
 
                 var isDark = document.documentElement.classList.contains('dark');
                 var isAuto = state.displayMode === 'auto_location_two_buses';
-                var selectedSet = {};
-                (state.selectedLines || []).forEach(function(id) { selectedSet[id] = true; });
+                var syncWithPwa = !!state.syncLinesWithPwa;
+                var manualSet = {};
+                (state.manualSelectedLines || []).forEach(function(id) { manualSet[id] = true; });
 
                 var surface = isDark ? '#171A1D' : '#FFFFFF';
                 var innerBg = isDark ? '#1C2024' : '#FAF9F5';
@@ -567,17 +614,46 @@ class MainActivity : AppCompatActivity() {
                     'color:' + (active ? activeText : textPrimary) + ';';
                 }
 
-                var linesHtml = (state.allLines || []).map(function(opt) {
-                  var active = !!selectedSet[opt.id];
-                  return '<button type="button" data-line-id="' + esc(opt.id) + '" style="' +
-                    'display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;' +
-                    'border:1px solid ' + (active ? activeBg : border) + ';' +
-                    'background:' + (active ? activeBg : innerBg) + ';' +
-                    'color:' + (active ? activeText : textPrimary) + ';">' +
-                    '<span style="width:8px;height:8px;border-radius:999px;background:' + esc(opt.colorHex) + ';flex-shrink:0;"></span>' +
-                    '<span>' + esc(opt.shortName) + '</span>' +
-                    '</button>';
-                }).join('');
+                var railwaySectionHtml = '';
+                if (syncWithPwa) {
+                  var syncedChips = (state.effectiveLines || []).map(function(item) {
+                    return '<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;background:' + surface + ';color:' + textPrimary + ';border:1px solid ' + border + ';">' +
+                      '<span style="width:8px;height:8px;border-radius:999px;background:' + esc(item.colorHex) + ';flex-shrink:0;"></span>' +
+                      '<span>' + esc(item.shortName) + '</span>' +
+                    '</span>';
+                  }).join('');
+
+                  railwaySectionHtml =
+                    '<div style="margin-top:14px;padding:12px;border-radius:12px;background:' + innerBg + ';border:1px solid ' + border + ';">' +
+                      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+                        '<div style="font-size:12px;font-weight:700;color:' + textPrimary + ';">表示路線：Webアプリ設定と自動連動</div>' +
+                        '<button type="button" data-act="set-sync-manual" style="padding:4px 9px;border-radius:8px;border:1px solid ' + border + ';background:' + surface + ';color:' + textMuted + ';font-size:11px;font-weight:700;cursor:pointer;">別路線を手動指定</button>' +
+                      '</div>' +
+                      '<div style="font-size:11px;color:' + textMuted + ';margin-top:4px;">Webアプリ側の「路線設定」を変更すると自動でウィジェットにも反映されます。</div>' +
+                      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' + syncedChips + '</div>' +
+                    '</div>';
+                } else {
+                  var linesHtml = (state.allLines || []).map(function(opt) {
+                    var active = !!manualSet[opt.id];
+                    return '<button type="button" data-line-id="' + esc(opt.id) + '" style="' +
+                      'display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;' +
+                      'border:1px solid ' + (active ? activeBg : border) + ';' +
+                      'background:' + (active ? activeBg : innerBg) + ';' +
+                      'color:' + (active ? activeText : textPrimary) + ';">' +
+                      '<span style="width:8px;height:8px;border-radius:999px;background:' + esc(opt.colorHex) + ';flex-shrink:0;"></span>' +
+                      '<span>' + esc(opt.shortName) + '</span>' +
+                      '</button>';
+                  }).join('');
+
+                  railwaySectionHtml =
+                    '<div style="margin-top:14px;">' +
+                      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+                        '<div style="font-size:12px;font-weight:700;color:' + textPrimary + ';">ウィジェットに表示する路線（手動指定）</div>' +
+                        '<button type="button" data-act="set-sync-pwa" style="padding:4px 9px;border-radius:8px;border:1px solid ' + border + ';background:' + innerBg + ';color:' + teal + ';font-size:11px;font-weight:700;cursor:pointer;">Webアプリと連動に戻す</button>' +
+                      '</div>' +
+                      '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + linesHtml + '</div>' +
+                    '</div>';
+                }
 
                 var locBtnHtml = '';
                 if (!state.hasLocationPermission) {
@@ -620,7 +696,7 @@ class MainActivity : AppCompatActivity() {
                       '</div>' +
                       '<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:' + innerBg + ';color:' + teal + ';border:1px solid ' + border + ';">Android</span>' +
                     '</div>' +
-                    '<p style="margin:6px 0 0;font-size:12px;color:' + textMuted + ';line-height:1.5;">現在地に応じた方面の自動切替や、ウィジェットに表示する路線を設定できます。変更するとホーム画面に即反映されます。</p>' +
+                    '<p style="margin:6px 0 0;font-size:12px;color:' + textMuted + ';line-height:1.5;">現在地に応じた方面の自動切替や、ウィジェットの動作を設定できます。</p>' +
 
                     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">' +
                       '<button type="button" data-mode="auto_location_two_buses" style="' + modeBtnStyle(isAuto) + '">' +
@@ -640,10 +716,7 @@ class MainActivity : AppCompatActivity() {
                       '</div>'
                     ) : '') +
 
-                    '<div style="margin-top:14px;">' +
-                      '<div style="font-size:12px;font-weight:700;color:' + textPrimary + ';margin-bottom:8px;">ウィジェットに表示する路線</div>' +
-                      '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + linesHtml + '</div>' +
-                    '</div>' +
+                    railwaySectionHtml +
 
                     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">' +
                       '<button type="button" data-act="refresh-widget" style="padding:9px 14px;border-radius:10px;border:none;background:' + teal + ';color:' + (isDark ? '#0E1012' : '#FFFFFF') + ';font-size:12px;font-weight:700;cursor:pointer;">' +
@@ -686,7 +759,12 @@ class MainActivity : AppCompatActivity() {
                   var act = btn.getAttribute('data-act');
                   if (act === 'req-loc') window.ZokeiAndroidBridge.requestLocationPermission();
                   else if (act === 'req-bg-loc') window.ZokeiAndroidBridge.requestBackgroundLocationPermission();
-                  else if (act === 'refresh-widget') window.ZokeiAndroidBridge.refreshWidgetsNow();
+                  else if (act === 'set-sync-pwa') {
+                    syncPwaLinesFromStorage();
+                    window.ZokeiAndroidBridge.setSyncLinesWithPwa(true);
+                  } else if (act === 'set-sync-manual') {
+                    window.ZokeiAndroidBridge.setSyncLinesWithPwa(false);
+                  } else if (act === 'refresh-widget') window.ZokeiAndroidBridge.refreshWidgetsNow();
                   else if (act === 'pin-widget') window.ZokeiAndroidBridge.pinWidget();
                   else if (act === 'check-update') window.ZokeiAndroidBridge.checkForUpdates();
                   else if (act === 'download-update') window.ZokeiAndroidBridge.downloadAndInstallUpdate();
@@ -713,7 +791,6 @@ class MainActivity : AppCompatActivity() {
                   return;
                 }
 
-                // Find the outer rounded-2xl settings card and insert our matching card cleanly before it
                 var sectionEl = themeHeading.closest('section');
                 var outerCard = sectionEl && sectionEl.parentElement;
                 var pageContainer = outerCard && outerCard.parentElement;
@@ -764,6 +841,37 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun syncPwaSelectedLines(jsonArrayStr: String) {
+            runOnUiThread {
+                val ids = runCatching {
+                    val arr = JSONArray(jsonArrayStr)
+                    buildList {
+                        for (i in 0 until arr.length()) {
+                            val item = arr.optString(i, "").trim()
+                            if (item.isNotEmpty()) add(item)
+                        }
+                    }
+                }.getOrDefault(emptyList())
+
+                if (ids.isEmpty()) return@runOnUiThread
+                val changed = WidgetRepository.savePwaSyncedLineIds(this@MainActivity, ids)
+                if (changed && WidgetRepository.isSyncLinesWithPwa(this@MainActivity)) {
+                    refreshWidgetsAndLocation(showToast = false)
+                } else {
+                    pushStateToWeb()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setSyncLinesWithPwa(enabled: Boolean) {
+            runOnUiThread {
+                WidgetRepository.setSyncLinesWithPwa(this@MainActivity, enabled)
+                refreshWidgetsAndLocation(showToast = false)
+            }
+        }
+
+        @JavascriptInterface
         fun setDisplayMode(modePref: String) {
             runOnUiThread {
                 val mode = WidgetDisplayMode.fromPref(modePref)
@@ -776,7 +884,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun toggleLine(lineId: String) {
             runOnUiThread {
-                val current = WidgetRepository.getSelectedLineIds(this@MainActivity).toMutableList()
+                val current = WidgetRepository.getManualLineIds(this@MainActivity).toMutableList()
                 if (lineId in current) {
                     if (current.size <= 1) {
                         Toast.makeText(
