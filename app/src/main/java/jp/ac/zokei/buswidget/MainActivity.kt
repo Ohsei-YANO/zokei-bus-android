@@ -600,6 +600,7 @@ class MainActivity : AppCompatActivity() {
                 var activeBg = isDark ? '#F2F1EC' : '#111315';
                 var activeText = isDark ? '#111315' : '#FFFFFF';
 
+                card.style.marginTop = '16px';
                 card.style.marginBottom = '16px';
                 card.style.borderRadius = '16px';
                 card.style.border = '1px solid ' + border;
@@ -777,21 +778,30 @@ class MainActivity : AppCompatActivity() {
                 notifyTheme();
 
                 var h3s = document.querySelectorAll('h3');
-                var themeHeading = null;
+                var anchorHeading = null;
                 for (var i = 0; i < h3s.length; i++) {
-                  if ((h3s[i].textContent || '').trim() === '外観テーマ') {
-                    themeHeading = h3s[i];
+                  var txt = (h3s[i].textContent || '').trim();
+                  if (txt.indexOf('フォント') !== -1) {
+                    anchorHeading = h3s[i];
                     break;
+                  }
+                }
+                if (!anchorHeading) {
+                  for (var j = 0; j < h3s.length; j++) {
+                    if ((h3s[j].textContent || '').trim() === '外観テーマ') {
+                      anchorHeading = h3s[j];
+                      break;
+                    }
                   }
                 }
 
                 var existing = document.getElementById(WRAPPER_ID);
-                if (!themeHeading) {
+                if (!anchorHeading) {
                   if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
                   return;
                 }
 
-                var sectionEl = themeHeading.closest('section');
+                var sectionEl = anchorHeading.closest('section');
                 var outerCard = sectionEl && sectionEl.parentElement;
                 var pageContainer = outerCard && outerCard.parentElement;
                 if (!pageContainer) return;
@@ -800,9 +810,9 @@ class MainActivity : AppCompatActivity() {
                   existing = document.createElement('div');
                   existing.id = WRAPPER_ID;
                   bindDelegatedClicks(existing);
-                  pageContainer.insertBefore(existing, outerCard);
-                } else if (existing.parentElement !== pageContainer) {
-                  pageContainer.insertBefore(existing, outerCard);
+                  outerCard.insertAdjacentElement('afterend', existing);
+                } else if (existing.previousElementSibling !== outerCard) {
+                  outerCard.insertAdjacentElement('afterend', existing);
                 }
                 renderCard(existing);
               }
