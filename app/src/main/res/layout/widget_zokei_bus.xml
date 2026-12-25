@@ -5,12 +5,12 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_card"
     android:orientation="vertical"
-    android:paddingStart="12dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="12dp"
-    android:paddingBottom="10dp">
+    android:paddingStart="14dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="12dp">
 
-    <!-- Top Row: Schedule Type Pill + Updated Time + Manual Refresh -->
+    <!-- Top Row: Material 3 Schedule Pill + Updated Time + Tonal Refresh Button -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -25,12 +25,12 @@
             android:background="@drawable/bg_schedule_pill"
             android:ellipsize="end"
             android:maxLines="1"
-            android:paddingStart="10dp"
+            android:paddingStart="11dp"
             android:paddingTop="3dp"
-            android:paddingEnd="10dp"
+            android:paddingEnd="11dp"
             android:paddingBottom="3dp"
             android:text="平常ダイヤ"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/widget_on_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -42,7 +42,7 @@
             android:layout_marginEnd="6dp"
             android:maxLines="1"
             android:text="更新 --:--"
-            android:textColor="@color/text_muted"
+            android:textColor="@color/widget_text_muted"
             android:textSize="11sp" />
 
         <ImageButton
@@ -56,19 +56,27 @@
             android:src="@drawable/ic_refresh" />
     </LinearLayout>
 
-    <!-- Auto-Direction Bar (Tap to flip direction manually; shown in auto 2-bus mode) -->
+    <!-- Material 3 Secondary Container Direction Bar (Vector icons only, no emoji) -->
     <LinearLayout
         android:id="@+id/bar_direction_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:background="@drawable/bg_direction_bar"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="10dp"
-        android:paddingTop="4dp"
+        android:paddingTop="5dp"
         android:paddingEnd="10dp"
-        android:paddingBottom="4dp">
+        android:paddingBottom="5dp">
+
+        <ImageView
+            android:id="@+id/iv_direction_icon"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginEnd="5dp"
+            android:contentDescription="現在地"
+            android:src="@drawable/ic_location_on" />
 
         <TextView
             android:id="@+id/tv_active_direction"
@@ -77,33 +85,40 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="📍 相原駅 → 大学"
-            android:textColor="@color/teal_pill_text"
-            android:textSize="12sp"
+            android:text="相原駅 → 大学"
+            android:textColor="@color/widget_on_secondary_container"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tv_direction_switch_hint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="3dp"
             android:maxLines="1"
-            android:text="切替 ⇄"
-            android:textColor="@color/teal_accent"
-            android:textSize="11sp"
+            android:text="逆方面"
+            android:textColor="@color/widget_on_secondary_container"
+            android:textSize="10sp"
             android:textStyle="bold" />
+
+        <ImageView
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:contentDescription="方面切替"
+            android:src="@drawable/ic_swap_horiz" />
     </LinearLayout>
 
-    <!-- Middle Row: 2-Column Cards (1st & 2nd Departure OR Both Directions) -->
+    <!-- Middle Row: 2-Column M3 Tonal Cards (20dp radius) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:layout_weight="1"
         android:baselineAligned="false"
         android:orientation="horizontal">
 
-        <!-- Left Card (1st bus in Auto mode / 相原駅→大学 in Both mode) -->
+        <!-- Left Card (Primary Container in Auto 2-bus mode / Surface High in Both mode) -->
         <LinearLayout
             android:id="@+id/card_left"
             android:layout_width="0dp"
@@ -113,10 +128,10 @@
             android:background="@drawable/bg_widget_primary_card"
             android:gravity="center_vertical"
             android:orientation="vertical"
-            android:paddingStart="10dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="6dp">
+            android:paddingStart="11dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="7dp">
 
             <TextView
                 android:id="@+id/tv_left_label"
@@ -125,8 +140,8 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="1本目（次発）"
-                android:textColor="@color/teal_accent"
-                android:textSize="11sp"
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -143,7 +158,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="08:26"
-                    android:textColor="@color/text_primary"
+                    android:textColor="@color/widget_on_primary_container"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -152,7 +167,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_countdown_pill"
+                    android:background="@drawable/bg_countdown_pill_primary"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:paddingStart="6dp"
@@ -160,7 +175,7 @@
                     android:paddingEnd="6dp"
                     android:paddingBottom="2dp"
                     android:text="あと12分"
-                    android:textColor="@color/teal_pill_text"
+                    android:textColor="@color/widget_on_primary"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -178,37 +193,55 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/tv_left_train"
+            <!-- Connecting Train Pill with Vector Train Icon -->
+            <LinearLayout
+                android:id="@+id/box_left_train"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:background="@drawable/bg_train_pill"
-                android:ellipsize="end"
-                android:maxLines="1"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_train_pill_on_primary"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingStart="6dp"
-                android:paddingTop="2dp"
+                android:paddingTop="3dp"
                 android:paddingEnd="6dp"
-                android:paddingBottom="2dp"
-                android:text="🚆 08:30 八王子・乗換5分"
-                android:textColor="@color/badge_normal_text"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/iv_left_train_icon"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginEnd="4dp"
+                    android:contentDescription="乗継電車"
+                    android:src="@drawable/ic_train" />
+
+                <TextView
+                    android:id="@+id/tv_left_train"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="08:30 八王子・乗換5分"
+                    android:textColor="@color/widget_text_primary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_left_sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="相原駅発"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp" />
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="10sp" />
         </LinearLayout>
 
-        <!-- Right Card (2nd bus in Auto mode / 大学→相原駅 in Both mode) -->
+        <!-- Right Card (Surface Container High) -->
         <LinearLayout
             android:id="@+id/card_right"
             android:layout_width="0dp"
@@ -218,10 +251,10 @@
             android:background="@drawable/bg_widget_direction_card"
             android:gravity="center_vertical"
             android:orientation="vertical"
-            android:paddingStart="10dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="6dp">
+            android:paddingStart="11dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="7dp">
 
             <TextView
                 android:id="@+id/tv_right_label"
@@ -230,8 +263,8 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="2本目（次々発）"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -248,7 +281,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="08:36"
-                    android:textColor="@color/text_primary"
+                    android:textColor="@color/widget_text_primary"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -265,7 +298,7 @@
                     android:paddingEnd="6dp"
                     android:paddingBottom="2dp"
                     android:text="あと22分"
-                    android:textColor="@color/teal_pill_text"
+                    android:textColor="@color/widget_on_secondary_container"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -283,42 +316,60 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/tv_right_train"
+            <!-- Connecting Train Pill with Vector Train Icon -->
+            <LinearLayout
+                android:id="@+id/box_right_train"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
                 android:background="@drawable/bg_train_pill"
-                android:ellipsize="end"
-                android:maxLines="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingStart="6dp"
-                android:paddingTop="2dp"
+                android:paddingTop="3dp"
                 android:paddingEnd="6dp"
-                android:paddingBottom="2dp"
-                android:text="🚆 08:41 八王子・乗換5分"
-                android:textColor="@color/badge_normal_text"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/iv_right_train_icon"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginEnd="4dp"
+                    android:contentDescription="乗継電車"
+                    android:src="@drawable/ic_train_tertiary" />
+
+                <TextView
+                    android:id="@+id/tv_right_train"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="08:41 八王子・乗換5分"
+                    android:textColor="@color/widget_on_tertiary_container"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_right_sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="3本目 08:43"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp" />
+                android:textColor="@color/widget_text_muted"
+                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Bottom Row: Railway Status Badges -->
+    <!-- Bottom Row: Material 3 Railway Status Chips with Vector Status Icons -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -329,75 +380,139 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="運行情報を取得中..."
-            android:textColor="@color/text_muted"
+            android:textColor="@color/widget_text_muted"
             android:textSize="11sp"
             android:visibility="gone" />
 
-        <TextView
+        <LinearLayout
             android:id="@+id/badge_rail_1"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="5dp"
             android:background="@drawable/bg_badge_normal"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:paddingStart="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="7dp"
             android:paddingTop="3dp"
             android:paddingEnd="8dp"
-            android:paddingBottom="3dp"
-            android:text="● 横浜線  平常運転"
-            android:textColor="@color/badge_normal_text"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:paddingBottom="3dp">
 
-        <TextView
+            <ImageView
+                android:id="@+id/iv_rail_1_icon"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="運行状況"
+                android:src="@drawable/ic_status_normal" />
+
+            <TextView
+                android:id="@+id/tv_rail_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="横浜線 平常運転"
+                android:textColor="@color/badge_normal_text"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/badge_rail_2"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="5dp"
             android:background="@drawable/bg_badge_normal"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:paddingStart="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="7dp"
             android:paddingTop="3dp"
             android:paddingEnd="8dp"
             android:paddingBottom="3dp"
-            android:textColor="@color/badge_normal_text"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:visibility="gone">
 
-        <TextView
+            <ImageView
+                android:id="@+id/iv_rail_2_icon"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="運行状況"
+                android:src="@drawable/ic_status_normal" />
+
+            <TextView
+                android:id="@+id/tv_rail_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/badge_normal_text"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/badge_rail_3"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="5dp"
             android:background="@drawable/bg_badge_normal"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:paddingStart="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="7dp"
             android:paddingTop="3dp"
             android:paddingEnd="8dp"
             android:paddingBottom="3dp"
-            android:textColor="@color/badge_normal_text"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:visibility="gone">
 
-        <TextView
+            <ImageView
+                android:id="@+id/iv_rail_3_icon"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="運行状況"
+                android:src="@drawable/ic_status_normal" />
+
+            <TextView
+                android:id="@+id/tv_rail_3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/badge_normal_text"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/badge_rail_more"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_badge_normal"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:paddingStart="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="7dp"
             android:paddingTop="3dp"
             android:paddingEnd="8dp"
             android:paddingBottom="3dp"
-            android:textColor="@color/badge_normal_text"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/iv_rail_more_icon"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="その他の路線"
+                android:src="@drawable/ic_status_normal" />
+
+            <TextView
+                android:id="@+id/tv_rail_more"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/badge_normal_text"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
