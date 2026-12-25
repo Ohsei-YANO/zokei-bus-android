@@ -4,67 +4,86 @@
     android:id="@+id/main_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/app_background"
-    android:fitsSystemWindows="true">
+    android:background="@color/app_background">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Slim update notification strip (only visible when a newer GitHub Release exists) -->
+        <!-- Slim update strip (only visible when a newer GitHub Release exists; never overlaps web header) -->
         <LinearLayout
             android:id="@+id/bar_update_available"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/teal_primary"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp"
+            android:background="@color/card_surface"
+            android:orientation="vertical"
             android:visibility="gone">
 
-            <TextView
-                android:id="@+id/tv_top_update_message"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="新しいバージョンがあります"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btn_top_update_open"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_countdown_pill"
-                android:paddingStart="10dp"
-                android:paddingTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingTop="8dp"
                 android:paddingEnd="10dp"
-                android:paddingBottom="4dp"
-                android:text="更新する"
-                android:textColor="@color/teal_pill_text"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:paddingBottom="8dp">
 
-            <TextView
-                android:id="@+id/btn_top_update_dismiss"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:paddingStart="6dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="4dp"
-                android:paddingBottom="4dp"
-                android:text="✕"
-                android:textColor="#CCFFFFFF"
-                android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/tv_top_update_message"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="新しいアプリ版があります"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_top_update_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_schedule_pill"
+                    android:paddingStart="10dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="4dp"
+                    android:text="今すぐ更新"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_top_update_dismiss"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:paddingStart="6dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="4dp"
+                    android:text="✕"
+                    android:textColor="@color/text_muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/progress_top_update"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:max="100"
+                android:progressTint="@color/teal_accent"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/card_stroke" />
         </LinearLayout>
 
         <ProgressBar
@@ -120,58 +139,5 @@
             android:text="再読み込み"
             android:textColor="#FFFFFF"
             app:cornerRadius="10dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_error_open_settings"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="42dp"
-            android:layout_marginTop="10dp"
-            android:text="ウィジェット設定を開く"
-            android:textColor="@color/teal_accent"
-            app:cornerRadius="10dp"
-            app:strokeColor="@color/card_stroke" />
-    </LinearLayout>
-
-    <!-- Subtle Top-Right Floating Pill for 1-Tap Widget Settings Access -->
-    <LinearLayout
-        android:id="@+id/btn_floating_widget_settings"
-        android:layout_width="wrap_content"
-        android:layout_height="32dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="10dp"
-        android:layout_marginEnd="10dp"
-        android:alpha="0.93"
-        android:background="@drawable/bg_floating_pill"
-        android:clickable="true"
-        android:elevation="4dp"
-        android:focusable="true"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp">
-
-        <ImageView
-            android:layout_width="14dp"
-            android:layout_height="14dp"
-            android:contentDescription="ウィジェット設定"
-            android:src="@drawable/ic_widgets" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:text="ウィジェット"
-            android:textColor="@color/teal_pill_text"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <View
-            android:id="@+id/dot_update_badge"
-            android:layout_width="7dp"
-            android:layout_height="7dp"
-            android:layout_marginStart="5dp"
-            android:background="@drawable/bg_update_dot"
-            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>
