@@ -1,35 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand Teal matching zokei-timetable dark mode (#4CC4BE / #0B5D69) -->
+    <!-- Brand Teal matching zokei-timetable dark mode -->
     <color name="teal_primary">#0B5D69</color>
     <color name="teal_primary_dark">#073F47</color>
     <color name="teal_accent">#4CC4BE</color>
     <color name="teal_pill_bg">#16292C</color>
     <color name="teal_pill_text">#4CC4BE</color>
 
-    <!-- App & Widget Surfaces (Dark - matches #0E1012 / #171A1D / #1C2024 / #282D33) -->
+    <!-- App Surfaces (Dark - matches zokei-timetable web app) -->
     <color name="app_background">#0E1012</color>
     <color name="card_surface">#171A1D</color>
     <color name="card_inner_surface">#1C2024</color>
     <color name="card_stroke">#282D33</color>
     <color name="refresh_btn_bg">#22272D</color>
 
-    <!-- Text Colors (Dark - matches #F2F1EC / #8E96A0) -->
+    <!-- App Text Colors (Dark) -->
     <color name="text_primary">#F2F1EC</color>
     <color name="text_secondary">#C5CCD3</color>
     <color name="text_muted">#8E96A0</color>
     <color name="status_stopped_text">#FBBF24</color>
 
+    <!-- Material 3 Widget Tonal Roles (Fallback for Android 8-11 Dark; overridden by Dynamic Color on API 31+) -->
+    <color name="widget_surface">#161D1F</color>
+    <color name="widget_surface_high">#242E31</color>
+    <color name="widget_surface_lowest">#11181A</color>
+    <color name="widget_primary">#80D4DF</color>
+    <color name="widget_on_primary">#00363C</color>
+    <color name="widget_primary_container">#004F57</color>
+    <color name="widget_on_primary_container">#A1EFFA</color>
+    <color name="widget_secondary_container">#283A3E</color>
+    <color name="widget_on_secondary_container">#CBE7EC</color>
+    <color name="widget_tertiary_container">#233822</color>
+    <color name="widget_on_tertiary_container">#B7F0B1</color>
+    <color name="widget_text_primary">#DEE3E5</color>
+    <color name="widget_text_secondary">#B8C4C8</color>
+    <color name="widget_text_muted">#93A1A5</color>
+
     <!-- Railway Status Badges (Dark) -->
-    <color name="badge_normal_bg">#132A1F</color>
-    <color name="badge_normal_text">#34D399</color>
+    <color name="badge_normal_bg">#1B3624</color>
+    <color name="badge_normal_text">#86EFAC</color>
 
-    <color name="badge_delay_bg">#33200E</color>
-    <color name="badge_delay_text">#FB923C</color>
+    <color name="badge_delay_bg">#3D2610</color>
+    <color name="badge_delay_text">#FDBA74</color>
 
-    <color name="badge_suspended_bg">#361519</color>
-    <color name="badge_suspended_text">#F87171</color>
+    <color name="badge_suspended_bg">#42181C</color>
+    <color name="badge_suspended_text">#FCA5A5</color>
 
-    <color name="badge_info_bg">#142733</color>
-    <color name="badge_info_text">#4CC4BE</color>
+    <color name="badge_info_bg">#1A333B</color>
+    <color name="badge_info_text">#80D4DF</color>
 </resources>

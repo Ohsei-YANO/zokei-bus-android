@@ -67,7 +67,6 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 val current = WidgetRepository.getEffectiveDirection(context)
                 val next = current.opposite()
                 val autoResolved = WidgetRepository.getLastResolvedDirection(context)
-                // If toggling back to the auto-resolved direction, clear manual override
                 if (next == autoResolved) {
                     WidgetRepository.setManualDirectionOverride(context, null)
                 } else {
@@ -159,7 +158,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.btn_refresh, refreshPendingIntent)
 
-            // Tap direction bar -> quick manual flip between 大学→相原駅 and 相原駅→大学
+            // Tap direction bar -> quick manual flip
             val toggleIntent = Intent(context, ZokeiBusWidgetProvider::class.java).apply {
                 action = ACTION_TOGGLE_DIRECTION
             }
@@ -179,7 +178,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 )
                 views.setViewVisibility(R.id.bar_direction_header, View.GONE)
                 views.setViewVisibility(R.id.card_right, View.VISIBLE)
-                views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_direction_card)
+                styleLeftCardAsSurfaceHigh(context, views)
                 bindLoadingCard(views, true, "相原駅 → 大学", isRefreshing)
                 bindLoadingCard(views, false, "大学 → 相原駅", isRefreshing)
                 hideAllRailwayBadges(views)
@@ -211,6 +210,40 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             return views
         }
 
+        private fun styleLeftCardAsPrimaryContainer(context: Context, views: RemoteViews) {
+            val onPrimaryCont = ContextCompat.getColor(context, R.color.widget_on_primary_container)
+            val onPrimary = ContextCompat.getColor(context, R.color.widget_on_primary)
+            val trainText = ContextCompat.getColor(context, R.color.widget_text_primary)
+
+            views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_primary_card)
+            views.setTextColor(R.id.tv_left_label, onPrimaryCont)
+            views.setTextColor(R.id.tv_left_time, onPrimaryCont)
+            views.setTextColor(R.id.tv_left_sub, onPrimaryCont)
+            views.setInt(R.id.tv_left_countdown, "setBackgroundResource", R.drawable.bg_countdown_pill_primary)
+            views.setTextColor(R.id.tv_left_countdown, onPrimary)
+            views.setInt(R.id.box_left_train, "setBackgroundResource", R.drawable.bg_train_pill_on_primary)
+            views.setImageViewResource(R.id.iv_left_train_icon, R.drawable.ic_train)
+            views.setTextColor(R.id.tv_left_train, trainText)
+        }
+
+        private fun styleLeftCardAsSurfaceHigh(context: Context, views: RemoteViews) {
+            val textPrimary = ContextCompat.getColor(context, R.color.widget_text_primary)
+            val textSecondary = ContextCompat.getColor(context, R.color.widget_text_secondary)
+            val textMuted = ContextCompat.getColor(context, R.color.widget_text_muted)
+            val onSecCont = ContextCompat.getColor(context, R.color.widget_on_secondary_container)
+            val onTertCont = ContextCompat.getColor(context, R.color.widget_on_tertiary_container)
+
+            views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_direction_card)
+            views.setTextColor(R.id.tv_left_label, textSecondary)
+            views.setTextColor(R.id.tv_left_time, textPrimary)
+            views.setTextColor(R.id.tv_left_sub, textMuted)
+            views.setInt(R.id.tv_left_countdown, "setBackgroundResource", R.drawable.bg_countdown_pill)
+            views.setTextColor(R.id.tv_left_countdown, onSecCont)
+            views.setInt(R.id.box_left_train, "setBackgroundResource", R.drawable.bg_train_pill)
+            views.setImageViewResource(R.id.iv_left_train_icon, R.drawable.ic_train_tertiary)
+            views.setTextColor(R.id.tv_left_train, onTertCont)
+        }
+
         private fun bindAutoLocationTwoBusesMode(
             context: Context,
             views: RemoteViews,
@@ -225,33 +258,33 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 BusRouteDirection.FROM_UNIV -> summary.bus.fromUniv
             }
 
-            // Direction bar header
+            // Direction bar header (vector icon, no emoji)
             views.setViewVisibility(R.id.bar_direction_header, View.VISIBLE)
             val headerPrefix = if (manualOverride != null) {
-                "手動切替"
+                views.setImageViewResource(R.id.iv_direction_icon, R.drawable.ic_swap_horiz)
+                "手動"
             } else if (resolution.usedLocation) {
-                "📍 ${resolution.areaLabel}"
+                views.setImageViewResource(R.id.iv_direction_icon, R.drawable.ic_location_on)
+                resolution.areaLabel
             } else {
-                "📍 自動"
+                views.setImageViewResource(R.id.iv_direction_icon, R.drawable.ic_location_on)
+                "自動"
             }
             views.setTextViewText(R.id.tv_active_direction, "$headerPrefix  ${busDirection.label}")
             views.setTextViewText(
                 R.id.tv_direction_switch_hint,
-                if (manualOverride != null) "自動に戻す ⇄" else "逆方面 ⇄"
+                if (manualOverride != null) "自動に戻す" else "逆方面"
             )
 
-            // Highlight 1st bus card
-            views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_primary_card)
-            views.setTextColor(R.id.tv_left_label, ContextCompat.getColor(context, R.color.teal_accent))
-            views.setTextColor(R.id.tv_right_label, ContextCompat.getColor(context, R.color.text_secondary))
+            // M3 Primary Container emphasis for 1st bus
+            styleLeftCardAsPrimaryContainer(context, views)
 
-            // Suspended or after last bus -> single full-width message card
             if (summary.bus.isSuspended) {
                 views.setViewVisibility(R.id.card_right, View.GONE)
                 views.setTextViewText(R.id.tv_left_label, busDirection.label)
                 views.setViewVisibility(R.id.tv_left_time, View.GONE)
                 views.setViewVisibility(R.id.tv_left_countdown, View.GONE)
-                views.setViewVisibility(R.id.tv_left_train, View.GONE)
+                views.setViewVisibility(R.id.box_left_train, View.GONE)
                 views.setViewVisibility(R.id.tv_left_status, View.VISIBLE)
                 views.setViewVisibility(R.id.tv_left_sub, View.VISIBLE)
                 views.setTextViewText(R.id.tv_left_status, "本日運休")
@@ -267,7 +300,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.tv_left_label, busDirection.label)
                 views.setViewVisibility(R.id.tv_left_time, View.GONE)
                 views.setViewVisibility(R.id.tv_left_countdown, View.GONE)
-                views.setViewVisibility(R.id.tv_left_train, View.GONE)
+                views.setViewVisibility(R.id.box_left_train, View.GONE)
                 views.setViewVisibility(R.id.tv_left_status, View.VISIBLE)
                 views.setViewVisibility(R.id.tv_left_sub, View.VISIBLE)
                 views.setTextViewText(R.id.tv_left_status, "本日の運行終了")
@@ -278,7 +311,6 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 return
             }
 
-            // Show 1st departure on Left card & 2nd departure on Right card
             views.setViewVisibility(R.id.card_right, View.VISIBLE)
 
             val first = busDirection.next[0]
@@ -306,11 +338,11 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_left_time, first.time)
             views.setTextViewText(R.id.tv_left_countdown, formatMinutesUntil(first.minutesUntil))
             if (firstTrain != null) {
-                views.setViewVisibility(R.id.tv_left_train, View.VISIBLE)
+                views.setViewVisibility(R.id.box_left_train, View.VISIBLE)
                 views.setTextViewText(R.id.tv_left_train, firstTrain.formatCompactWidgetText())
                 views.setViewVisibility(R.id.tv_left_sub, View.GONE)
             } else {
-                views.setViewVisibility(R.id.tv_left_train, View.GONE)
+                views.setViewVisibility(R.id.box_left_train, View.GONE)
                 views.setViewVisibility(R.id.tv_left_sub, View.VISIBLE)
                 views.setTextViewText(
                     R.id.tv_left_sub,
@@ -339,11 +371,11 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.tv_right_time, second.time)
                 views.setTextViewText(R.id.tv_right_countdown, formatMinutesUntil(second.minutesUntil))
                 if (secondTrain != null) {
-                    views.setViewVisibility(R.id.tv_right_train, View.VISIBLE)
+                    views.setViewVisibility(R.id.box_right_train, View.VISIBLE)
                     views.setTextViewText(R.id.tv_right_train, secondTrain.formatCompactWidgetText())
                     views.setViewVisibility(R.id.tv_right_sub, View.GONE)
                 } else {
-                    views.setViewVisibility(R.id.tv_right_train, View.GONE)
+                    views.setViewVisibility(R.id.box_right_train, View.GONE)
                     views.setViewVisibility(R.id.tv_right_sub, View.VISIBLE)
                     val thirdText = if (third != null) "3本目 ${third.time}" else "この便が最終"
                     views.setTextViewText(R.id.tv_right_sub, thirdText)
@@ -352,7 +384,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.tv_right_label, "2本目（次々発）")
                 views.setViewVisibility(R.id.tv_right_time, View.GONE)
                 views.setViewVisibility(R.id.tv_right_countdown, View.GONE)
-                views.setViewVisibility(R.id.tv_right_train, View.GONE)
+                views.setViewVisibility(R.id.box_right_train, View.GONE)
                 views.setViewVisibility(R.id.tv_right_status, View.VISIBLE)
                 views.setViewVisibility(R.id.tv_right_sub, View.VISIBLE)
                 views.setTextViewText(R.id.tv_right_status, "2本目なし")
@@ -367,10 +399,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
         ) {
             views.setViewVisibility(R.id.bar_direction_header, View.GONE)
             views.setViewVisibility(R.id.card_right, View.VISIBLE)
-            views.setInt(R.id.card_left, "setBackgroundResource", R.drawable.bg_widget_direction_card)
-            val secondaryColor = ContextCompat.getColor(context, R.color.text_secondary)
-            views.setTextColor(R.id.tv_left_label, secondaryColor)
-            views.setTextColor(R.id.tv_right_label, secondaryColor)
+            styleLeftCardAsSurfaceHigh(context, views)
 
             bindDirectionCard(
                 context = context,
@@ -401,14 +430,14 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             val labelId = if (isLeft) R.id.tv_left_label else R.id.tv_right_label
             val timeId = if (isLeft) R.id.tv_left_time else R.id.tv_right_time
             val countdownId = if (isLeft) R.id.tv_left_countdown else R.id.tv_right_countdown
-            val trainId = if (isLeft) R.id.tv_left_train else R.id.tv_right_train
+            val trainBoxId = if (isLeft) R.id.box_left_train else R.id.box_right_train
             val statusId = if (isLeft) R.id.tv_left_status else R.id.tv_right_status
             val subId = if (isLeft) R.id.tv_left_sub else R.id.tv_right_sub
 
             views.setTextViewText(labelId, label)
             views.setViewVisibility(timeId, View.GONE)
             views.setViewVisibility(countdownId, View.GONE)
-            views.setViewVisibility(trainId, View.GONE)
+            views.setViewVisibility(trainBoxId, View.GONE)
             views.setViewVisibility(statusId, View.VISIBLE)
             views.setViewVisibility(subId, View.VISIBLE)
             views.setTextViewText(statusId, if (isRefreshing) "読込中..." else "--:--")
@@ -427,7 +456,8 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             val labelId = if (isLeft) R.id.tv_left_label else R.id.tv_right_label
             val timeId = if (isLeft) R.id.tv_left_time else R.id.tv_right_time
             val countdownId = if (isLeft) R.id.tv_left_countdown else R.id.tv_right_countdown
-            val trainId = if (isLeft) R.id.tv_left_train else R.id.tv_right_train
+            val trainBoxId = if (isLeft) R.id.box_left_train else R.id.box_right_train
+            val trainTextId = if (isLeft) R.id.tv_left_train else R.id.tv_right_train
             val statusId = if (isLeft) R.id.tv_left_status else R.id.tv_right_status
             val subId = if (isLeft) R.id.tv_left_sub else R.id.tv_right_sub
 
@@ -436,7 +466,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             if (isSuspended) {
                 views.setViewVisibility(timeId, View.GONE)
                 views.setViewVisibility(countdownId, View.GONE)
-                views.setViewVisibility(trainId, View.GONE)
+                views.setViewVisibility(trainBoxId, View.GONE)
                 views.setViewVisibility(statusId, View.VISIBLE)
                 views.setViewVisibility(subId, View.VISIBLE)
                 views.setTextViewText(statusId, "本日運休")
@@ -450,7 +480,7 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
             if (direction.isAfterLastBus || direction.nextTime.isNullOrBlank()) {
                 views.setViewVisibility(timeId, View.GONE)
                 views.setViewVisibility(countdownId, View.GONE)
-                views.setViewVisibility(trainId, View.GONE)
+                views.setViewVisibility(trainBoxId, View.GONE)
                 views.setViewVisibility(statusId, View.VISIBLE)
                 views.setViewVisibility(subId, View.VISIBLE)
                 views.setTextViewText(statusId, "本日の運行終了")
@@ -480,11 +510,11 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
 
             val following = direction.next.drop(1).take(2).map { it.time }
             if (connection != null) {
-                views.setViewVisibility(trainId, View.VISIBLE)
-                views.setTextViewText(trainId, connection.formatCompactWidgetText())
+                views.setViewVisibility(trainBoxId, View.VISIBLE)
+                views.setTextViewText(trainTextId, connection.formatCompactWidgetText())
                 views.setViewVisibility(subId, View.GONE)
             } else {
-                views.setViewVisibility(trainId, View.GONE)
+                views.setViewVisibility(trainBoxId, View.GONE)
                 views.setViewVisibility(subId, View.VISIBLE)
                 val subText = if (following.isNotEmpty()) {
                     "次 " + following.joinToString(" / ")
@@ -519,20 +549,24 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
 
             val sorted = railways.sortedBy { severityRank(it.level) }
             val maxDirectSlots = if (sorted.size <= 3) sorted.size else 2
-            val slotIds = listOf(R.id.badge_rail_1, R.id.badge_rail_2, R.id.badge_rail_3)
+            val slots = listOf(
+                Triple(R.id.badge_rail_1, R.id.iv_rail_1_icon, R.id.tv_rail_1),
+                Triple(R.id.badge_rail_2, R.id.iv_rail_2_icon, R.id.tv_rail_2),
+                Triple(R.id.badge_rail_3, R.id.iv_rail_3_icon, R.id.tv_rail_3)
+            )
             val compactMode = sorted.size > 1
 
             for (i in 0 until maxDirectSlots) {
                 val rail = sorted[i]
-                val badgeId = slotIds[i]
-                views.setViewVisibility(badgeId, View.VISIBLE)
+                val (containerId, iconId, textId) = slots[i]
+                views.setViewVisibility(containerId, View.VISIBLE)
                 val shortStatus = abbreviateStatus(rail.status, rail.level, compactMode)
                 val text = if (compactMode) {
-                    "● ${rail.shortName} $shortStatus"
+                    "${rail.shortName} $shortStatus"
                 } else {
-                    "● ${rail.shortName}  ${rail.status}"
+                    "${rail.shortName}  ${rail.status}"
                 }
-                applyBadgeStyle(context, views, badgeId, text, rail.level)
+                applyBadgeStyle(context, views, containerId, iconId, textId, text, rail.level)
             }
 
             val remaining = sorted.drop(maxDirectSlots)
@@ -545,26 +579,37 @@ class ZokeiBusWidgetProvider : AppWidgetProvider() {
                 } else {
                     "+${remaining.size}路線 平常"
                 }
-                applyBadgeStyle(context, views, R.id.badge_rail_more, text, worstLevel)
+                applyBadgeStyle(
+                    context,
+                    views,
+                    R.id.badge_rail_more,
+                    R.id.iv_rail_more_icon,
+                    R.id.tv_rail_more,
+                    text,
+                    worstLevel
+                )
             }
         }
 
         private fun applyBadgeStyle(
             context: Context,
             views: RemoteViews,
-            viewId: Int,
+            containerId: Int,
+            iconId: Int,
+            textId: Int,
             text: String,
             level: String
         ) {
-            val (bgRes, textColorRes) = when (level) {
-                "normal" -> R.drawable.bg_badge_normal to R.color.badge_normal_text
-                "delay", "resumed" -> R.drawable.bg_badge_delay to R.color.badge_delay_text
-                "suspended" -> R.drawable.bg_badge_suspended to R.color.badge_suspended_text
-                else -> R.drawable.bg_badge_info to R.color.badge_info_text
+            val (bgRes, iconRes, textColorRes) = when (level) {
+                "normal" -> Triple(R.drawable.bg_badge_normal, R.drawable.ic_status_normal, R.color.badge_normal_text)
+                "delay", "resumed" -> Triple(R.drawable.bg_badge_delay, R.drawable.ic_status_delay, R.color.badge_delay_text)
+                "suspended" -> Triple(R.drawable.bg_badge_suspended, R.drawable.ic_status_suspended, R.color.badge_suspended_text)
+                else -> Triple(R.drawable.bg_badge_info, R.drawable.ic_status_info, R.color.badge_info_text)
             }
-            views.setInt(viewId, "setBackgroundResource", bgRes)
-            views.setTextColor(viewId, ContextCompat.getColor(context, textColorRes))
-            views.setTextViewText(viewId, text)
+            views.setInt(containerId, "setBackgroundResource", bgRes)
+            views.setImageViewResource(iconId, iconRes)
+            views.setTextColor(textId, ContextCompat.getColor(context, textColorRes))
+            views.setTextViewText(textId, text)
         }
 
         private fun severityRank(level: String): Int = when (level) {

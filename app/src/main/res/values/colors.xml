@@ -7,29 +7,45 @@
     <color name="teal_pill_bg">#E6F3F5</color>
     <color name="teal_pill_text">#0B5D69</color>
 
-    <!-- App & Widget Surfaces (Light - matches #F6F5F0 / #FFFFFF / #E4E2DA) -->
+    <!-- App Surfaces (Light - matches zokei-timetable web app) -->
     <color name="app_background">#F6F5F0</color>
     <color name="card_surface">#FFFFFF</color>
     <color name="card_inner_surface">#FAF9F5</color>
     <color name="card_stroke">#E4E2DA</color>
     <color name="refresh_btn_bg">#F0EFE9</color>
 
-    <!-- Text Colors (Light - matches #111315 / #6E7680) -->
+    <!-- App Text Colors (Light) -->
     <color name="text_primary">#111315</color>
     <color name="text_secondary">#4A525A</color>
     <color name="text_muted">#6E7680</color>
     <color name="status_stopped_text">#B45309</color>
 
+    <!-- Material 3 Widget Tonal Roles (Fallback for Android 8-11 Light; overridden by Dynamic Color on API 31+) -->
+    <color name="widget_surface">#F4FAFB</color>
+    <color name="widget_surface_high">#E4EFF1</color>
+    <color name="widget_surface_lowest">#FFFFFF</color>
+    <color name="widget_primary">#0B5D69</color>
+    <color name="widget_on_primary">#FFFFFF</color>
+    <color name="widget_primary_container">#BCEBF2</color>
+    <color name="widget_on_primary_container">#002024</color>
+    <color name="widget_secondary_container">#D3E6EA</color>
+    <color name="widget_on_secondary_container">#183439</color>
+    <color name="widget_tertiary_container">#D4F2CE</color>
+    <color name="widget_on_tertiary_container">#103712</color>
+    <color name="widget_text_primary">#161D1E</color>
+    <color name="widget_text_secondary">#3F4E51</color>
+    <color name="widget_text_muted">#5A696C</color>
+
     <!-- Railway Status Badges (Light) -->
-    <color name="badge_normal_bg">#DCFCE7</color>
-    <color name="badge_normal_text">#15803D</color>
+    <color name="badge_normal_bg">#D4F2CE</color>
+    <color name="badge_normal_text">#14532D</color>
 
     <color name="badge_delay_bg">#FFEDD5</color>
-    <color name="badge_delay_text">#C2410C</color>
+    <color name="badge_delay_text">#9A3412</color>
 
     <color name="badge_suspended_bg">#FEE2E2</color>
-    <color name="badge_suspended_text">#B91C1C</color>
+    <color name="badge_suspended_text">#991B1B</color>
 
-    <color name="badge_info_bg">#E0F2FE</color>
+    <color name="badge_info_bg">#D3E6EA</color>
     <color name="badge_info_text">#0B5D69</color>
 </resources>

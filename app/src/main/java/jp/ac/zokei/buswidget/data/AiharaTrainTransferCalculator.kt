@@ -39,9 +39,9 @@ data class TrainConnection(
     fun formatCompactWidgetText(): String {
         return if (isDepartingFromAihara) {
             val dest = train.destination.ifBlank { direction.shortLabel }
-            "🚆 ${train.timeStr} $dest・乗換${slackMinutes}分"
+            "${train.timeStr} $dest・乗換${slackMinutes}分"
         } else {
-            "🚆 ${train.timeStr}着(${direction.shortLabel})・乗換${slackMinutes}分"
+            "${train.timeStr}着(${direction.shortLabel})・乗換${slackMinutes}分"
         }
     }
 }
